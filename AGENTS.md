@@ -4,7 +4,7 @@ This contract applies across all repositories and agent runtimes (`agy`, `claude
 
 ## 1. Planning Hierarchy & Local Workbench
 
-Personal engineering working memory lives in a gitignored `.workbench/` folder at the repository root (opened in Obsidian). Collaborator-facing decisions live in git-tracked `docs/adrs/`.
+Personal engineering working memory lives in a gitignored `.workbench/` folder at the repository root (viewed locally via `wb ui`). Collaborator-facing decisions live in git-tracked `docs/adrs/`.
 
 - **Epic (`.workbench/epics/E##-*.md`)**: High-level objective and conceptual topics (no premature implementation detail).
 - **Plan (`.workbench/plans/E##-T#-*.md`)**: Concrete implementation plan for one topic, linked to its parent Epic.

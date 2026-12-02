@@ -76,7 +76,7 @@ if [[ ! -f "$GLOBAL_IGNORE" ]] || ! grep -qxF ".workbench/" "$GLOBAL_IGNORE" 2>/
     echo "[dry-run] append '.workbench/' to $GLOBAL_IGNORE"
   else
     mkdir -p "$(dirname "$GLOBAL_IGNORE")"
-    printf '\n# Local agentic workbench (Obsidian vault)\n.workbench/\n' >> "$GLOBAL_IGNORE"
+    printf '\n# Local agentic workbench\n.workbench/\n' >> "$GLOBAL_IGNORE"
     echo "  ADDED .workbench/ to $GLOBAL_IGNORE"
   fi
 else

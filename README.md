@@ -2,7 +2,7 @@
 
 A single-source, platform-agnostic agentic development kit built to work identically across **Antigravity (`agy`, personal/Linux)** and **Claude Code (`claude-code`, work/macOS)**—combining:
 
-- **Per-project `.workbench/` local board** (globally gitignored) for Epics, Plans, unified Explorations (`gotcha` + `spike`), Assumptions, and `fya` inbox capture—with a built-in zero-dependency **Asana/Linear-style web UI (`wb ui`)** (plus optional Obsidian support via `wb ob`).
+- **Per-project `.workbench/` local board** (globally gitignored) for Epics, Plans, unified Explorations (`gotcha` + `spike`), Assumptions, and `fya` inbox capture—with a built-in zero-dependency **Asana/Linear-style web UI (`wb ui`)**.
 - **Persistent `tmux` sessions under VS Code / iTerm** (1 session per repo, 1 window per card, live top pane breadcrumb banner) so managed VS Code force-restarts never kill active agent runs.
 - **Non-destructive git worktrees** with automatic `.workbench/` symlinking back to the main repo.
 - **Shared `AGENTS.md` + `SKILL.md` skills** encoding Two-Hat refactoring, plan-aware architecture pattern checks, explicit autonomy gating, strict short-summary conventional commits, and concise `docs/adrs/`.
@@ -30,7 +30,7 @@ wb ui          # Launches the local Asana/Linear-style web board (drag-and-drop,
 wb attach      # Starts/attaches the repo's restart-proof tmux session inside VS Code or iTerm
 ```
 
-Run `wb ui` to open the live local web board (`http://127.0.0.1:7742`, auto-syncing as `agy` or `claude-code` edits cards) with drag-and-drop columns, an expandable **Epic → Plan → Explore** hierarchy, a cross-project **Assumptions Ledger**, **Quick FYA** capture + promotion, committed **ADRs**, and one-click **Open in VS Code** links. *(If you still prefer Obsidian, `wb ob` remains available.)*
+Run `wb ui` to open the live local web board (`http://127.0.0.1:7742`, auto-syncing as `agy` or `claude-code` edits cards) in VS Code's Simple Browser or your browser—with drag-and-drop columns, an expandable **Epic → Plan → Explore** hierarchy, a cross-project **Assumptions Ledger**, **Quick FYA** capture + promotion, committed **ADRs**, and one-click **Open in VS Code** links.
 
 ---
 
@@ -59,7 +59,6 @@ wb tree                                                    # Live hierarchy + as
 wb context                                                 # Print active breadcrumb for current branch/worktree
 wb go E01-T1-X2                                            # Jump to (or open) card's tmux window
 wb ui [--port 7742] [--no-open]                            # Launch local Asana/Linear-style web board
-wb ob [--file board.base] [--no-restart]                   # Optional: open .workbench/ in Obsidian
 wb close E01-T1-X2 --discard                               # Close card & remove its worktree cleanly
 ```
 
@@ -77,6 +76,5 @@ wb close E01-T1-X2 --discard                               # Close card & remove
 ## Configuration Environment Variables
 
 - `WB_WORKTREE_ROOT` — Base directory for `wb explore --worktree` (default: `~/.worktrees`).
-- `WB_OBSIDIAN_CONFIG` — Override path to Obsidian's `obsidian.json` (auto-detected on macOS and Linux).
 - `WB_CARD` — Override active card ID detection for `wb context` / `SessionStart` hook.
 - `WB_ALLOW_COMMIT_BODY=1` — Temporarily allow multi-line commit messages in `hooks/commit-msg`.

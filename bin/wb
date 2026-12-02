@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """wb - Portable local engineering workbench CLI for agy & claude-code.
 
-Manages gitignored .workbench/ Obsidian vaults, breadcrumb hierarchies,
+Manages gitignored .workbench/ markdown boards, breadcrumb hierarchies,
 git worktrees (with shared .workbench symlinks), and tmux task banners.
 Stdlib-only Python 3.
 """
@@ -13,12 +13,9 @@ import datetime
 import json
 import os
 import re
-import secrets
 import shutil
 import subprocess
 import sys
-import time
-import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -120,11 +117,6 @@ def cmd_init(args: argparse.Namespace) -> int:
     wb = root / ".workbench"
     for sub in CARD_DIRS.values():
         (wb / sub).mkdir(parents=True, exist_ok=True)
-
-    base_dest = wb / "board.base"
-    base_src = TEMPLATE_DIR / "board.base"
-    if not base_dest.exists() and base_src.is_file():
-        shutil.copyfile(base_src, base_dest)
 
     adrs_dir = root / "docs" / "adrs"
     adrs_link = wb / "adrs"
@@ -432,6 +424,9 @@ def cmd_tree(args: argparse.Namespace) -> int:
             key = parent_card["stem"] if parent_card else p
             by_parent.setdefault(key, []).append(c)
 
+    def clean_title(card: dict[str, Any], cid: str) -> str:
+        return re.sub(rf"^{re.escape(cid)}(\s*\[[^\]]+\])?:\s*", "", card["title"])
+
     def render_node(card: dict[str, Any], indent: str = "") -> None:
         m = card["meta"]
         cid = m.get("id", card["stem"])
@@ -446,7 +441,7 @@ def cmd_tree(args: argparse.Namespace) -> int:
         if card["invalidated_assumptions"]:
             extras.append(f"!{card['invalidated_assumptions']}A!")
         suffix = f" ({', '.join(extras)})" if extras else ""
-        print(f"{indent}{cid} {tag} {card['title']}{suffix}")
+        print(f"{indent}{cid} {tag} {clean_title(card, cid)}{suffix}")
         for child in by_parent.get(card["stem"], []):
             render_node(child, indent + "  └─ ")
 
@@ -460,7 +455,8 @@ def cmd_tree(args: argparse.Namespace) -> int:
     if fya_cards:
         print(f"\nFYA Inbox ({len(fya_cards)}):")
         for f in fya_cards:
-            print(f"  • {f['meta'].get('id', f['stem'])}: {f['title']}")
+            fid = f["meta"].get("id", f["stem"])
+            print(f"  • {fid}: {clean_title(f, fid)}")
     return 0
 
 
@@ -558,205 +554,6 @@ def cmd_go(args: argparse.Namespace) -> int:
     return 0
 
 
-# ---------------------------------------------------------------------------
-# Obsidian integration (wb ob)
-# ---------------------------------------------------------------------------
-
-def find_obsidian_config() -> Path:
-    override = os.environ.get("WB_OBSIDIAN_CONFIG", "").strip()
-    if override:
-        return Path(override).expanduser()
-
-    home = Path.home()
-    if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / "obsidian" / "obsidian.json"
-
-    candidates = [
-        home / ".config" / "obsidian" / "obsidian.json",
-        home / ".var" / "app" / "md.obsidian.Obsidian" / "config" / "obsidian" / "obsidian.json",
-        home / "snap" / "obsidian" / "current" / ".config" / "obsidian" / "obsidian.json",
-    ]
-    for c in candidates:
-        if c.is_file():
-            return c
-    for c in candidates:
-        if c.parent.is_dir():
-            return c
-    return candidates[0]
-
-
-def find_registered_vault_id(cfg_path: Path, vault_path: Path) -> str | None:
-    if not cfg_path.is_file():
-        return None
-    try:
-        data = json.loads(cfg_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return None
-
-    vaults = data.get("vaults")
-    if not isinstance(vaults, dict):
-        return None
-
-    target = vault_path.resolve()
-    for vid, entry in vaults.items():
-        if not isinstance(entry, dict):
-            continue
-        raw_path = entry.get("path")
-        if not raw_path:
-            continue
-        try:
-            if Path(raw_path).expanduser().resolve() == target:
-                return str(vid)
-        except OSError:
-            continue
-    return None
-
-
-def register_obsidian_vault(cfg_path: Path, vault_path: Path) -> str:
-    vault_resolved = vault_path.resolve()
-    (vault_resolved / ".obsidian").mkdir(parents=True, exist_ok=True)
-    cfg_path.parent.mkdir(parents=True, exist_ok=True)
-
-    data: dict[str, Any] = {}
-    if cfg_path.is_file():
-        try:
-            loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                data = loaded
-        except (json.JSONDecodeError, OSError):
-            data = {}
-
-    vaults = data.setdefault("vaults", {})
-    if not isinstance(vaults, dict):
-        vaults = {}
-        data["vaults"] = vaults
-
-    # Re-check after reading in case another process registered it
-    for vid, entry in vaults.items():
-        if isinstance(entry, dict) and entry.get("path"):
-            try:
-                if Path(entry["path"]).expanduser().resolve() == vault_resolved:
-                    return str(vid)
-            except OSError:
-                pass
-
-    vault_id = secrets.token_hex(8)
-    while vault_id in vaults:
-        vault_id = secrets.token_hex(8)
-
-    vaults[vault_id] = {
-        "path": str(vault_resolved),
-        "ts": int(time.time() * 1000),
-        "open": True,
-    }
-
-    tmp_path = cfg_path.with_suffix(".json.tmp")
-    tmp_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp_path, cfg_path)
-    return vault_id
-
-
-def is_obsidian_running() -> bool:
-    if sys.platform == "darwin":
-        res = run_cmd(["pgrep", "-x", "Obsidian"], check=False)
-        return res.returncode == 0
-    for cmd in (["pgrep", "-x", "obsidian"], ["pgrep", "-f", r"obsidian\.asar"]):
-        res = run_cmd(cmd, check=False)
-        if res.returncode == 0:
-            return True
-    return False
-
-
-def stop_obsidian(timeout: float = 6.0) -> bool:
-    if not is_obsidian_running():
-        return True
-
-    if sys.platform == "darwin":
-        run_cmd(["osascript", "-e", 'quit app "Obsidian"'], check=False)
-    else:
-        run_cmd(["pkill", "-TERM", "-x", "obsidian"], check=False)
-        run_cmd(["pkill", "-TERM", "-f", r"obsidian\.asar"], check=False)
-
-    deadline = time.monotonic() + timeout
-    escalated = False
-    while time.monotonic() < deadline:
-        if not is_obsidian_running():
-            # Brief settle pause so Electron releases its singleton lockfile
-            time.sleep(0.3)
-            return True
-        if not escalated and time.monotonic() > deadline - (timeout / 2):
-            escalated = True
-            if sys.platform == "darwin":
-                run_cmd(["pkill", "-TERM", "-x", "Obsidian"], check=False)
-        time.sleep(0.2)
-    return not is_obsidian_running()
-
-
-def open_obsidian_uri(uri: str) -> None:
-    if sys.platform == "darwin":
-        res = run_cmd(["open", uri], check=False)
-        if res.returncode != 0:
-            raise RuntimeError(res.stderr.strip() or f"Failed to open {uri}")
-        return
-
-    if shutil.which("xdg-open"):
-        subprocess.Popen(
-            ["xdg-open", uri],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
-        return
-    if shutil.which("obsidian"):
-        subprocess.Popen(
-            ["obsidian", uri],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
-        return
-    raise RuntimeError("Could not find 'xdg-open' or 'obsidian' on PATH.")
-
-
-def cmd_ob(args: argparse.Namespace) -> int:
-    main_repo = get_main_repo_root()
-    wb = ensure_workbench(main_repo)
-    cfg_path = find_obsidian_config()
-    vault_id = find_registered_vault_id(cfg_path, wb)
-
-    if vault_id is None:
-        if is_obsidian_running():
-            if args.no_restart:
-                print(
-                    "Error: Obsidian is running and this vault is not yet registered.\n"
-                    "Re-run without --no-restart (or quit Obsidian manually first) so it can load the new vault.",
-                    file=sys.stderr,
-                )
-                return 1
-            print("Obsidian is running and this vault is not yet initialized; restarting Obsidian...")
-            if not stop_obsidian():
-                print("Error: Timed out waiting for Obsidian to quit.", file=sys.stderr)
-                return 1
-
-        # Register AFTER Obsidian exits so it does not overwrite obsidian.json on shutdown
-        vault_id = register_obsidian_vault(cfg_path, wb)
-        print(f"Registered vault {wb} (id: {vault_id}) in {cfg_path}")
-
-    params = {"vault": vault_id}
-    if args.file:
-        params["file"] = args.file
-    uri = "obsidian://open?" + urllib.parse.urlencode(params)
-
-    try:
-        open_obsidian_uri(uri)
-    except RuntimeError as exc:
-        print(f"Error launching Obsidian: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"Opening Obsidian vault: {wb}")
-    return 0
-
-
 def cmd_ui(args: argparse.Namespace) -> int:
     from wb_ui import serve_ui
 
@@ -771,7 +568,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="wb", description="Local agentic workbench CLI")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    p_init = sub.add_parser("init", help="Initialize .workbench/ vault in this repo")
+    p_init = sub.add_parser("init", help="Initialize .workbench/ directory in this repo")
     p_init.add_argument("--no-adr-link", action="store_true", help="Skip symlinking docs/adrs")
     p_init.set_defaults(func=cmd_init)
 
@@ -822,18 +619,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_go = sub.add_parser("go", help="Jump to (or open) the tmux window for a card")
     p_go.add_argument("card_id")
     p_go.set_defaults(func=cmd_go)
-
-    p_ob = sub.add_parser(
-        "ob",
-        help="Open this project's .workbench/ vault in Obsidian (restarts Obsidian if newly registered)",
-    )
-    p_ob.add_argument("--file", default="", help="Optional vault-relative file to open (e.g., board.base)")
-    p_ob.add_argument(
-        "--no-restart",
-        action="store_true",
-        help="Do not restart a running Obsidian instance if the vault is unregistered",
-    )
-    p_ob.set_defaults(func=cmd_ob)
 
     p_ui = sub.add_parser(
         "ui",

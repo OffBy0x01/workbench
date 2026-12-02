@@ -80,9 +80,6 @@ def ensure_workbench(root: Path) -> Path:
     if not wb.exists():
         for sub in CARD_DIRS.values():
             (wb / sub).mkdir(parents=True, exist_ok=True)
-        base_src = TEMPLATE_DIR / "board.base"
-        if base_src.is_file() and not (wb / "board.base").exists():
-            shutil.copyfile(base_src, wb / "board.base")
     return wb
 
 
