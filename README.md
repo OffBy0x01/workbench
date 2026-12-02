@@ -1,5 +1,7 @@
 # Agentic Workbench (`agent-kit`)
 
+> **New here?** See the [Usage Guide](docs/usage-guide.md) for the complete day-to-day walkthrough inside VS Code (`wb attach`, `wb ui`, `Epic → Plan → Explore → Rollup → ADR`, worktrees, and `FYA` triage).
+
 A single-source, platform-agnostic agentic development kit built to work identically across **Antigravity (`agy`, personal/Linux)** and **Claude Code (`claude-code`, work/macOS)**—combining:
 
 - **Per-project `.workbench/` local board** (globally gitignored) for Epics, Plans, unified Explorations (`gotcha` + `spike`), Assumptions, and `fya` inbox capture—with a built-in zero-dependency **Asana/Linear-style web UI (`wb ui`)**.
