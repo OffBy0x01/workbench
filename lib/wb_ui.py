@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import re
 import socket
+import subprocess
+import sys
 import threading
 import urllib.parse
 import webbrowser
@@ -34,6 +37,7 @@ from wb_core import (
     update_frontmatter,
 )
 
+WB_BIN = KIT_ROOT / "bin" / "wb"
 UI_HTML_PATH = KIT_ROOT / "templates" / "ui" / "index.html"
 VALID_STATUSES = {"inbox", "planned", "active", "blocked", "done", "discarded"}
 VALID_AUTONOMY = {"gated", "pattern-extension"}
@@ -313,6 +317,40 @@ class WorkbenchService:
                 kind = str(payload.get("kind", "gotcha")).strip().lower()
                 if kind not in ("gotcha", "spike"):
                     kind = "gotcha"
+                use_worktree = bool(payload.get("worktree"))
+                launch_tmux = bool(payload.get("open_tmux"))
+                agent = str(payload.get("agent", "")).strip()
+                if agent not in ("", "agy", "claude"):
+                    agent = ""
+
+                if use_worktree or launch_tmux:
+                    cmd = [sys.executable, str(WB_BIN), "explore", parent_id, title, "--kind", kind]
+                    if use_worktree:
+                        cmd.append("--worktree")
+                    if launch_tmux:
+                        cmd.append("--open-tmux")
+                        if agent:
+                            cmd += ["--agent", agent]
+                    else:
+                        cmd.append("--no-tmux")
+                    res = subprocess.run(
+                        cmd,
+                        cwd=str(self.repo_root),
+                        text=True,
+                        capture_output=True,
+                        check=False,
+                    )
+                    if res.returncode != 0:
+                        raise ValueError(res.stderr.strip() or "Failed to create explore card")
+                    # Locate the newly created explore card
+                    all_cards = load_all_cards(self.wb)
+                    created_line = next(
+                        (ln for ln in res.stdout.splitlines() if ln.startswith("Created ")), ""
+                    )
+                    created_path = Path(created_line[len("Created ") :].strip())
+                    created = parse_card(created_path)
+                    return serialize_card(created, all_cards, self.repo_root)
+
                 cid = next_explore_id(self.wb, parent_id)
                 filename = f"{cid}-{slug}"
                 path = self.wb / "explore" / f"{filename}.md"
@@ -438,6 +476,52 @@ class WorkbenchService:
             fya["path"].write_text(raw.rstrip() + note_line, encoding="utf-8")
         return new_card
 
+    def launch_card_tmux(self, card_id: str, agent: str = "") -> dict[str, Any]:
+        with self.lock:
+            cards = load_all_cards(self.wb)
+            card = find_card(cards, card_id)
+            if not card:
+                raise KeyError(f"Card not found: {card_id}")
+            cid = card["meta"].get("id", card["stem"])
+            cmd = [sys.executable, str(WB_BIN), "go", cid, "--no-attach"]
+            if agent in ("agy", "claude"):
+                cmd += ["--agent", agent]
+            res = subprocess.run(
+                cmd,
+                cwd=str(self.repo_root),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if res.returncode != 0:
+                raise ValueError(res.stderr.strip() or "Failed to launch tmux window")
+            return {"ok": True, "card_id": cid, "agent": agent}
+
+    def close_card(self, card_id: str, discard: bool = False, force: bool = False) -> dict[str, Any]:
+        with self.lock:
+            cards = load_all_cards(self.wb)
+            card = find_card(cards, card_id)
+            if not card:
+                raise KeyError(f"Card not found: {card_id}")
+            cid = card["meta"].get("id", card["stem"])
+            cmd = [sys.executable, str(WB_BIN), "close", cid]
+            if discard:
+                cmd.append("--discard")
+            if force:
+                cmd.append("--force")
+            res = subprocess.run(
+                cmd,
+                cwd=str(self.repo_root),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if res.returncode != 0:
+                raise ValueError(res.stderr.strip() or "Failed to close card")
+            all_cards = load_all_cards(self.wb)
+            refreshed = parse_card(card["path"])
+            return serialize_card(refreshed, all_cards, self.repo_root)
+
     def get_adr_content(self, name: str) -> dict[str, str]:
         adrs_dir = (self.repo_root / "docs" / "adrs").resolve()
         safe_name = Path(name).name
@@ -537,6 +621,25 @@ def make_handler(service: WorkbenchService) -> type[BaseHTTPRequestHandler]:
                     cid = urllib.parse.unquote(m_promote.group(1))
                     created = service.promote_fya(cid, body)
                     self._send_json(HTTPStatus.CREATED, created)
+                    return
+
+                m_launch = re.match(r"^/api/cards/([^/]+)/launch$", path)
+                if m_launch:
+                    cid = urllib.parse.unquote(m_launch.group(1))
+                    agent = str(body.get("agent", "")).strip()
+                    result = service.launch_card_tmux(cid, agent=agent)
+                    self._send_json(HTTPStatus.OK, result)
+                    return
+
+                m_close = re.match(r"^/api/cards/([^/]+)/close$", path)
+                if m_close:
+                    cid = urllib.parse.unquote(m_close.group(1))
+                    result = service.close_card(
+                        cid,
+                        discard=bool(body.get("discard")),
+                        force=bool(body.get("force")),
+                    )
+                    self._send_json(HTTPStatus.OK, result)
                     return
 
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})

@@ -325,6 +325,23 @@ class WorkbenchTestCase(unittest.TestCase):
 
             code, _ = req("GET", "/api/adrs/..%2F..%2Fetc%2Fpasswd")
             self.assertEqual(code, 404)
+
+            # 7. Create isolated worktree explore card via API & close/discard it via API
+            with mock.patch.dict(os.environ, {"WB_WORKTREE_ROOT": str(self.wt_root), "TMUX": ""}):
+                code, wt_exp = req("POST", "/api/cards", {
+                    "type": "explore",
+                    "title": "UI Worktree Spike",
+                    "parent": "E01-T1",
+                    "kind": "spike",
+                    "worktree": True,
+                })
+                self.assertEqual(code, 201)
+                self.assertTrue(Path(wt_exp["worktree"]).is_dir())
+
+                code, closed = req("POST", f"/api/cards/{wt_exp['id']}/close", {"discard": True})
+                self.assertEqual(code, 200)
+                self.assertEqual(closed["status"], "discarded")
+                self.assertFalse(Path(wt_exp["worktree"]).exists())
         finally:
             server.shutdown()
             server.server_close()

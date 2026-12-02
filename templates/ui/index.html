@@ -345,6 +345,20 @@
         <option value="spike">Spike (option comparison)</option>
       </select>
     </div>
+    <div id="fExploreRuntimeRow" class="field" style="display:none;gap:8px;">
+      <label class="check-inline" style="color:var(--text);">
+        <input id="fWorktree" type="checkbox" /> Isolate in git worktree (shares .workbench/)
+      </label>
+      <div class="field">
+        <label>Open tmux tab inside VS Code terminal</label>
+        <select id="fLaunchTmux">
+          <option value="">Don't open tmux tab</option>
+          <option value="shell">Open tmux shell tab</option>
+          <option value="agy">Open tmux tab &amp; launch agy</option>
+          <option value="claude">Open tmux tab &amp; launch claude</option>
+        </select>
+      </div>
+    </div>
     <div id="fAutonomyRow" class="field" style="display:none;">
       <label>Autonomy Mode</label>
       <select id="fAutonomy">
@@ -510,7 +524,12 @@ function renderBoard() {
               <article class="card" draggable="true" data-id="${esc(c.id)}">
                 <div class="card-top">
                   <span class="card-id">${esc(c.id)}</span>
-                  ${typeBadge(c)}
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    ${typeBadge(c)}
+                    <select class="status-select card-move" data-move-id="${esc(c.id)}" title="Move column">
+                      ${STATUSES.map((s) => `<option value="${s}"${c.status === s ? ' selected' : ''}>${s}</option>`).join('')}
+                    </select>
+                  </div>
                 </div>
                 <div class="card-title">${esc(c.title)}</div>
                 ${c.parent && c.parent !== c.id ? `<div class="card-parent">↳ ${esc(c.parent)}</div>` : ''}
@@ -528,9 +547,27 @@ function renderBoard() {
 
   $('main').innerHTML = html;
 
-  // Bind drag-and-drop & click
+  // Bind drag-and-drop, 1-click move dropdown, & click
+  document.querySelectorAll('.card-move').forEach((sel) => {
+    sel.addEventListener('click', (e) => e.stopPropagation());
+    sel.addEventListener('change', async (e) => {
+      e.stopPropagation();
+      const cid = sel.dataset.moveId;
+      try {
+        await api(`/api/cards/${encodeURIComponent(cid)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: sel.value }),
+        });
+        toast(`Moved ${cid} → ${sel.value}`);
+        await refreshState(true);
+      } catch (err) { toast(`Error: ${err.message}`); }
+    });
+  });
   document.querySelectorAll('.card').forEach((el) => {
-    el.addEventListener('click', () => openDrawer(el.dataset.id));
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('select')) return;
+      openDrawer(el.dataset.id);
+    });
     el.addEventListener('dragstart', (e) => {
       el.classList.add('dragging');
       e.dataTransfer.setData('text/plain', el.dataset.id);
@@ -805,7 +842,17 @@ function renderDrawer() {
       </span>` : ''}
     ${card.branch ? `<span class="pill pill-wt">${esc(card.branch)}</span>` : ''}
     ${card.worktree ? `<span class="pill pill-gated" title="${esc(card.worktree)}">worktree</span>` : ''}
-    <span style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--text-dim);">${esc(card.rel_path)}</span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <select id="dLaunchAgent" class="status-select" title="Choose runtime for tmux tab">
+        <option value="">tmux: shell</option>
+        <option value="agy">tmux: agy</option>
+        <option value="claude">tmux: claude</option>
+      </select>
+      <button id="dLaunchBtn" class="sm">Open in tmux</button>
+      ${card.status !== 'done' && card.status !== 'discarded'
+        ? `<button id="dCloseBtn" class="sm">Close</button><button id="dDiscardBtn" class="danger sm">Discard</button>`
+        : ''}
+    </div>
   `;
 
   $('dStatus').addEventListener('change', async (e) => {
@@ -825,6 +872,40 @@ function renderDrawer() {
       await api(`/api/cards/${encodeURIComponent(card.id)}`, { method: 'PATCH', body: JSON.stringify({ kind: e.target.value }) });
       toast(`Kind → ${e.target.value}`);
       await refreshState(true);
+    });
+  }
+  $('dLaunchBtn').addEventListener('click', async () => {
+    const agent = $('dLaunchAgent').value;
+    try {
+      await api(`/api/cards/${encodeURIComponent(card.id)}/launch`, {
+        method: 'POST',
+        body: JSON.stringify({ agent }),
+      });
+      toast(`Opened ${card.id} in tmux (${agent || 'shell'})`);
+    } catch (err) { toast(`Error: ${err.message}`); }
+  });
+  if ($('dCloseBtn')) {
+    $('dCloseBtn').addEventListener('click', async () => {
+      try {
+        await api(`/api/cards/${encodeURIComponent(card.id)}/close`, {
+          method: 'POST',
+          body: JSON.stringify({ discard: false }),
+        });
+        toast(`Closed ${card.id}`);
+        await refreshState(true);
+      } catch (err) { toast(`Error: ${err.message}`); }
+    });
+  }
+  if ($('dDiscardBtn')) {
+    $('dDiscardBtn').addEventListener('click', async () => {
+      try {
+        await api(`/api/cards/${encodeURIComponent(card.id)}/close`, {
+          method: 'POST',
+          body: JSON.stringify({ discard: true }),
+        });
+        toast(`Discarded ${card.id}`);
+        await refreshState(true);
+      } catch (err) { toast(`Error: ${err.message}`); }
     });
   }
 
@@ -1012,6 +1093,7 @@ function syncModalFields() {
   $('fEpicRow').style.display = (t === 'plan' || t === 'fya') ? 'flex' : 'none';
   $('fParentRow').style.display = (t === 'explore') ? 'flex' : 'none';
   $('fKindRow').style.display = (t === 'explore') ? 'flex' : 'none';
+  $('fExploreRuntimeRow').style.display = (t === 'explore') ? 'flex' : 'none';
   $('fAutonomyRow').style.display = (t === 'plan') ? 'flex' : 'none';
   $('fNoteRow').style.display = (t === 'fya') ? 'flex' : 'none';
 }
@@ -1026,6 +1108,8 @@ function openNewModal(defaultType = 'plan', preset = {}) {
   $('fType').value = defaultType;
   $('fTitle').value = '';
   $('fNote').value = '';
+  $('fWorktree').checked = false;
+  $('fLaunchTmux').value = '';
   if (preset.epic) $('fEpic').value = preset.epic;
   if (preset.parent) $('fParent').value = preset.parent;
   syncModalFields();
@@ -1079,7 +1163,16 @@ $('newCardForm').addEventListener('submit', async (e) => {
   const type = $('fType').value;
   const payload = { type, title: $('fTitle').value.trim() };
   if (type === 'plan') { payload.epic = $('fEpic').value; payload.autonomy = $('fAutonomy').value; }
-  if (type === 'explore') { payload.parent = $('fParent').value; payload.kind = $('fKind').value; }
+  if (type === 'explore') {
+    payload.parent = $('fParent').value;
+    payload.kind = $('fKind').value;
+    payload.worktree = $('fWorktree').checked;
+    const lm = $('fLaunchTmux').value;
+    if (lm) {
+      payload.open_tmux = true;
+      if (lm === 'agy' || lm === 'claude') payload.agent = lm;
+    }
+  }
   if (type === 'fya') { payload.epic = $('fEpic').value; payload.note = $('fNote').value; }
   try {
     const created = await api('/api/cards', { method: 'POST', body: JSON.stringify(payload) });

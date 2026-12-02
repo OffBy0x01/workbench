@@ -27,10 +27,13 @@ Make sure `~/.local/bin` is on your `PATH`, then in any git repository:
 ```bash
 wb init        # Creates .workbench/ directory & templates (+ links docs/adrs if present)
 wb ui          # Launches the local Asana/Linear-style web board (drag-and-drop, tree, assumptions)
-wb attach      # Starts/attaches the repo's restart-proof tmux session inside VS Code or iTerm
+wb attach      # Starts/attaches persistent tmux session (1:<agent> | 2:<shell>) in VS Code or iTerm
 ```
 
-Run `wb ui` to open the live local web board (`http://127.0.0.1:7742`, auto-syncing as `agy` or `claude-code` edits cards) in VS Code's Simple Browser or your browser—with drag-and-drop columns, an expandable **Epic → Plan → Explore** hierarchy, a cross-project **Assumptions Ledger**, **Quick FYA** capture + promotion, committed **ADRs**, and one-click **Open in VS Code** links.
+### Staying 100% Inside VS Code
+1. Copy `templates/vscode-tasks.json` into your VS Code User Tasks (`Cmd/Ctrl+Shift+P` → **Tasks: Open User Tasks**).
+2. Run **Workbench: Attach (tmux)** in VS Code's bottom terminal—it bootstraps `1:agy | 2:zsh` (or `1:claude | 2:zsh` on macOS) with restart immunity and top breadcrumb banners.
+3. Run **Workbench: Start Board (wb ui)** and dock `http://127.0.0.1:7742` in a VS Code editor tab via **Simple Browser: Show**. From that tab you can move cards with 1 click or drag-and-drop, flip assumptions, spawn git worktrees + tmux tabs, and click **Open in VS Code** on any card.
 
 ---
 
@@ -75,6 +78,7 @@ wb close E01-T1-X2 --discard                               # Close card & remove
 
 ## Configuration Environment Variables
 
+- `WB_AGENT` — Default agent tab/CLI for `wb attach` (`agy` or `claude`; auto-detected from `PATH` if unset).
 - `WB_WORKTREE_ROOT` — Base directory for `wb explore --worktree` (default: `~/.worktrees`).
 - `WB_CARD` — Override active card ID detection for `wb context` / `SessionStart` hook.
 - `WB_ALLOW_COMMIT_BODY=1` — Temporarily allow multi-line commit messages in `hooks/commit-msg`.
