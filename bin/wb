@@ -757,6 +757,12 @@ def cmd_ob(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ui(args: argparse.Namespace) -> int:
+    from wb_ui import serve_ui
+
+    return serve_ui(port=args.port, open_browser=not args.no_open)
+
+
 # ---------------------------------------------------------------------------
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
@@ -828,6 +834,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Do not restart a running Obsidian instance if the vault is unregistered",
     )
     p_ob.set_defaults(func=cmd_ob)
+
+    p_ui = sub.add_parser(
+        "ui",
+        help="Launch the local Asana/Linear-style web board for this project's .workbench/",
+    )
+    p_ui.add_argument("--port", type=int, default=7742, help="Preferred localhost port (default: 7742)")
+    p_ui.add_argument("--no-open", action="store_true", help="Do not auto-open the URL in a browser")
+    p_ui.set_defaults(func=cmd_ui)
 
     return p
 

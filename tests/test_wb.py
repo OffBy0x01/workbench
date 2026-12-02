@@ -10,7 +10,10 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -262,6 +265,102 @@ class WorkbenchTestCase(unittest.TestCase):
                 self.assertEqual(json.loads(obs_cfg.read_text(encoding="utf-8"))["vaults"], {})
         finally:
             os.chdir(orig_cwd)
+
+    def test_wb_ui_server_api(self) -> None:
+        if str(KIT_ROOT / "lib") not in sys.path:
+            sys.path.insert(0, str(KIT_ROOT / "lib"))
+        import wb_ui
+
+        server, port = wb_ui.create_server(self.repo, port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{port}"
+
+        def req(method: str, path: str, body: dict | None = None) -> tuple[int, dict | str]:
+            data = json.dumps(body).encode("utf-8") if body is not None else None
+            r = urllib.request.Request(
+                base + path,
+                data=data,
+                method=method,
+                headers={"Content-Type": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(r) as resp:
+                    raw = resp.read().decode("utf-8")
+                    ct = resp.headers.get("Content-Type", "")
+                    return resp.status, json.loads(raw) if "application/json" in ct else raw
+            except urllib.error.HTTPError as e:
+                try:
+                    return e.code, json.loads(e.read().decode("utf-8"))
+                finally:
+                    e.close()
+
+        try:
+            # 1. Serves HTML frontend
+            code, html = req("GET", "/")
+            self.assertEqual(code, 200)
+            self.assertIn("Quick FYA capture", html)
+
+            # 2. Create Epic, Plan, Explore, FYA via REST API
+            code, epic = req("POST", "/api/cards", {"type": "epic", "title": "Auth Overhaul"})
+            self.assertEqual(code, 201)
+            self.assertEqual(epic["id"], "E01")
+
+            code, plan = req("POST", "/api/cards", {
+                "type": "plan",
+                "title": "Token Refresh",
+                "epic": "E01",
+                "autonomy": "pattern-extension",
+            })
+            self.assertEqual(code, 201)
+            self.assertEqual(plan["id"], "E01-T1")
+            self.assertEqual(plan["autonomy"], "pattern-extension")
+
+            code, exp = req("POST", "/api/cards", {
+                "type": "explore",
+                "title": "Safari Cookie",
+                "parent": "E01-T1",
+                "kind": "gotcha",
+            })
+            self.assertEqual(code, 201)
+            self.assertEqual(exp["id"], "E01-T1-X1")
+            self.assertEqual(exp["kind"], "gotcha")
+
+            code, fya = req("POST", "/api/cards", {"type": "fya", "title": "Tighten null lint", "epic": "E01"})
+            self.assertEqual(code, 201)
+            self.assertEqual(fya["id"], "FYA-001")
+
+            # 3. Drag-and-drop status update + inline markdown edit
+            code, moved = req("PATCH", "/api/cards/E01-T1", {"status": "active"})
+            self.assertEqual(code, 200)
+            self.assertEqual(moved["status"], "active")
+
+            # 4. Toggle assumption A1 -> invalidated in the Markdown table
+            code, updated = req("POST", "/api/cards/E01-T1/assumptions/A1", {"status": "invalidated"})
+            self.assertEqual(code, 200)
+            self.assertEqual(updated["invalidated_assumptions"], 1)
+
+            # 5. Promote FYA -> Plan under E01
+            code, promoted = req("POST", "/api/cards/FYA-001/promote", {"target_type": "plan", "epic": "E01"})
+            self.assertEqual(code, 201)
+            self.assertEqual(promoted["id"], "E01-T2")
+
+            code, state = req("GET", "/api/state")
+            self.assertEqual(code, 200)
+            fya_after = next(c for c in state["cards"] if c["id"] == "FYA-001")
+            self.assertEqual(fya_after["status"], "done")
+            self.assertEqual(len(state["adrs"]), 1)
+
+            # 6. ADR viewer & path traversal protection
+            code, adr = req("GET", "/api/adrs/0001-initial.md")
+            self.assertEqual(code, 200)
+            self.assertIn("# 0001", adr["content"])
+
+            code, _ = req("GET", "/api/adrs/..%2F..%2Fetc%2Fpasswd")
+            self.assertEqual(code, 404)
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

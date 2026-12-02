@@ -2,7 +2,7 @@
 
 A single-source, platform-agnostic agentic development kit built to work identically across **Antigravity (`agy`, personal/Linux)** and **Claude Code (`claude-code`, work/macOS)**—combining:
 
-- **Per-project `.workbench/` Obsidian vault** (globally gitignored) for Epics, Plans, unified Explorations (`gotcha` + `spike`), Assumptions, and `fya` inbox capture.
+- **Per-project `.workbench/` local board** (globally gitignored) for Epics, Plans, unified Explorations (`gotcha` + `spike`), Assumptions, and `fya` inbox capture—with a built-in zero-dependency **Asana/Linear-style web UI (`wb ui`)** (plus optional Obsidian support via `wb ob`).
 - **Persistent `tmux` sessions under VS Code / iTerm** (1 session per repo, 1 window per card, live top pane breadcrumb banner) so managed VS Code force-restarts never kill active agent runs.
 - **Non-destructive git worktrees** with automatic `.workbench/` symlinking back to the main repo.
 - **Shared `AGENTS.md` + `SKILL.md` skills** encoding Two-Hat refactoring, plan-aware architecture pattern checks, explicit autonomy gating, strict short-summary conventional commits, and concise `docs/adrs/`.
@@ -25,12 +25,12 @@ ln -s "$(pwd)/templates/tmux.conf" ~/.tmux.conf
 Make sure `~/.local/bin` is on your `PATH`, then in any git repository:
 
 ```bash
-wb init        # Creates .workbench/ + Obsidian board.base (+ links docs/adrs if present)
-wb ob          # Registers & opens this repo's .workbench/ vault in Obsidian
+wb init        # Creates .workbench/ directory & templates (+ links docs/adrs if present)
+wb ui          # Launches the local Asana/Linear-style web board (drag-and-drop, tree, assumptions)
 wb attach      # Starts/attaches the repo's restart-proof tmux session inside VS Code or iTerm
 ```
 
-Open `<repo>/.workbench/` in **Obsidian** with `wb ob` (or `wb ob --file board.base`) for your live Status Board, Active Hierarchy, Open Explorations, and FYA Inbox. If Obsidian is already running and this project's vault hasn't been registered yet, `wb ob` cleanly restarts Obsidian after registering it in `obsidian.json` so it loads without a "vault not found" error.
+Run `wb ui` to open the live local web board (`http://127.0.0.1:7742`, auto-syncing as `agy` or `claude-code` edits cards) with drag-and-drop columns, an expandable **Epic → Plan → Explore** hierarchy, a cross-project **Assumptions Ledger**, **Quick FYA** capture + promotion, committed **ADRs**, and one-click **Open in VS Code** links. *(If you still prefer Obsidian, `wb ob` remains available.)*
 
 ---
 
@@ -58,7 +58,8 @@ wb fya "Tighten strict-null lint rule" --epic E01          # Instant non-blockin
 wb tree                                                    # Live hierarchy + assumption counters
 wb context                                                 # Print active breadcrumb for current branch/worktree
 wb go E01-T1-X2                                            # Jump to (or open) card's tmux window
-wb ob [--file board.base] [--no-restart]                   # Open project's .workbench/ vault in Obsidian
+wb ui [--port 7742] [--no-open]                            # Launch local Asana/Linear-style web board
+wb ob [--file board.base] [--no-restart]                   # Optional: open .workbench/ in Obsidian
 wb close E01-T1-X2 --discard                               # Close card & remove its worktree cleanly
 ```
 
