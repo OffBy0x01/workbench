@@ -1,0 +1,96 @@
+filters:
+  and:
+    - file.ext == "md"
+    - '!file.inFolder("adrs")'
+
+properties:
+  id:
+    displayName: "ID"
+  type:
+    displayName: "Type"
+  kind:
+    displayName: "Kind"
+  status:
+    displayName: "Status"
+  epic:
+    displayName: "Epic"
+  parent:
+    displayName: "Parent"
+  autonomy:
+    displayName: "Autonomy"
+  branch:
+    displayName: "Branch"
+  session:
+    displayName: "Session"
+  file.name:
+    displayName: "Card"
+
+views:
+  - type: cards
+    name: "Status Board"
+    groupBy:
+      property: status
+      direction: ASC
+    filters:
+      and:
+        - 'status != "discarded"'
+    order:
+      - id
+      - type
+      - kind
+      - epic
+      - parent
+      - autonomy
+      - branch
+
+  - type: table
+    name: "Active Hierarchy"
+    groupBy:
+      property: epic
+      direction: ASC
+    filters:
+      and:
+        - 'status != "done"'
+        - 'status != "discarded"'
+        - 'type != "fya"'
+    order:
+      - id
+      - file.name
+      - type
+      - kind
+      - status
+      - parent
+      - autonomy
+      - branch
+      - session
+
+  - type: table
+    name: "Open Explorations"
+    filters:
+      and:
+        - 'type == "explore"'
+        - 'status != "done"'
+        - 'status != "discarded"'
+    order:
+      - id
+      - file.name
+      - kind
+      - parent
+      - status
+      - branch
+      - session
+
+  - type: table
+    name: "FYA Inbox"
+    filters:
+      and:
+        - 'type == "fya"'
+        - 'status != "done"'
+        - 'status != "discarded"'
+    order:
+      - id
+      - file.name
+      - status
+      - epic
+      - parent
+      - file.mtime
