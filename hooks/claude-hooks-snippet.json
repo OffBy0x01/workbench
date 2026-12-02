@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/agent-kit/hooks/session-start.py --format claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/agent-kit/hooks/post-edit-lint.sh --format claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

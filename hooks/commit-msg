@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Git commit-msg hook: enforces strict short-summary-only conventional commits.
+# Allowed:  type(optional-scope): concise imperative summary (<= 72 chars, 1 line)
+# Bypass:   WB_ALLOW_COMMIT_BODY=1 git commit ... (when a body is explicitly needed)
+
+set -euo pipefail
+
+MSG_FILE="$1"
+
+# Strip git comment lines and trailing blank lines
+CLEAN_LINES="$(sed -e '/^#/d' "$MSG_FILE" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+
+if [[ -z "$CLEAN_LINES" ]]; then
+  echo "commit-msg: empty commit message." >&2
+  exit 1
+fi
+
+FIRST_LINE="$(printf '%s\n' "$CLEAN_LINES" | head -n 1)"
+LINE_COUNT="$(printf '%s\n' "$CLEAN_LINES" | wc -l | tr -d ' ')"
+
+# Allow standard git auto-generated merge, revert, fixup!, squash! subjects
+if [[ "$FIRST_LINE" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ |amend!\ ) ]]; then
+  exit 0
+fi
+
+if [[ "${WB_ALLOW_COMMIT_BODY:-0}" != "1" && "$LINE_COUNT" -gt 1 ]]; then
+  echo "commit-msg: short-summary-only commits are enforced (got ${LINE_COUNT} lines)." >&2
+  echo "  Keep it to a single conventional commit line (or set WB_ALLOW_COMMIT_BODY=1)." >&2
+  exit 1
+fi
+
+CONV_REGEX='^(feat|fix|refactor|docs|test|chore|ci|build|perf|style|revert)(\([a-z0-9._/-]+\))?!?: .{1,72}$'
+if [[ ! "$FIRST_LINE" =~ $CONV_REGEX ]]; then
+  echo "commit-msg: invalid conventional commit summary:" >&2
+  echo "  \"$FIRST_LINE\"" >&2
+  echo "  Expected: type(optional-scope): concise summary (<= 72 chars)" >&2
+  echo "  Types: feat|fix|refactor|docs|test|chore|ci|build|perf|style|revert" >&2
+  exit 1
+fi
+
+if [[ "${#FIRST_LINE}" -gt 72 ]]; then
+  echo "commit-msg: summary exceeds 72 characters (${#FIRST_LINE})." >&2
+  exit 1
+fi

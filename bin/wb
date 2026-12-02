@@ -1,0 +1,897 @@
+#!/usr/bin/env python3
+"""wb - Portable local engineering workbench CLI for agy & claude-code.
+
+Manages gitignored .workbench/ Obsidian vaults, breadcrumb hierarchies,
+git worktrees (with shared .workbench symlinks), and tmux task banners.
+Stdlib-only Python 3.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+KIT_ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE_DIR = KIT_ROOT / "templates" / "workbench"
+TMUX_CONF = KIT_ROOT / "templates" / "tmux.conf"
+
+CARD_DIRS = {
+    "epic": "epics",
+    "plan": "plans",
+    "explore": "explore",
+    "fya": "fya",
+}
+
+
+# ---------------------------------------------------------------------------
+# Git & path helpers
+# ---------------------------------------------------------------------------
+
+def run_cmd(
+    args: list[str],
+    cwd: Path | None = None,
+    check: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        args,
+        cwd=str(cwd) if cwd else None,
+        text=True,
+        capture_output=True,
+        check=check,
+    )
+
+
+def get_repo_root(start: Path | None = None) -> Path:
+    cwd = start or Path.cwd()
+    res = run_cmd(["git", "rev-parse", "--show-toplevel"], cwd=cwd, check=False)
+    if res.returncode == 0 and res.stdout.strip():
+        return Path(res.stdout.strip()).resolve()
+    return cwd.resolve()
+
+
+def get_main_repo_root(start: Path | None = None) -> Path:
+    """Resolve the primary repository root even when invoked inside a git worktree."""
+    cwd = start or Path.cwd()
+    res = run_cmd(["git", "rev-parse", "--git-common-dir"], cwd=cwd, check=False)
+    if res.returncode == 0 and res.stdout.strip():
+        common = Path(res.stdout.strip())
+        if not common.is_absolute():
+            common = (cwd / common).resolve()
+        else:
+            common = common.resolve()
+        if common.name == ".git":
+            return common.parent
+    return get_repo_root(cwd)
+
+
+def get_current_branch(start: Path | None = None) -> str:
+    cwd = start or Path.cwd()
+    res = run_cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=cwd, check=False)
+    if res.returncode == 0:
+        branch = res.stdout.strip()
+        if branch and branch != "HEAD":
+            return branch
+    return ""
+
+
+def workbench_dir(start: Path | None = None) -> Path:
+    return get_repo_root(start) / ".workbench"
+
+
+def slugify(text: str, max_len: int = 40) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return (slug[:max_len].rstrip("-")) or "untitled"
+
+
+# ---------------------------------------------------------------------------
+# Minimal YAML frontmatter parser / serializer (stdlib-only)
+# ---------------------------------------------------------------------------
+
+def parse_card(path: Path) -> dict[str, Any]:
+    raw = path.read_text(encoding="utf-8")
+    meta: dict[str, str] = {}
+    body = raw
+    if raw.startswith("---\n"):
+        end = raw.find("\n---\n", 4)
+        if end != -1:
+            fm_block = raw[4:end]
+            body = raw[end + 5 :]
+            for line in fm_block.splitlines():
+                if ":" not in line or line.lstrip().startswith("#"):
+                    continue
+                k, v = line.split(":", 1)
+                val = v.strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                    val = val[1:-1]
+                meta[k.strip()] = val
+
+    title = ""
+    for line in body.splitlines():
+        if line.startswith("# "):
+            title = line[2:].strip()
+            break
+
+    unverified = len(re.findall(r"\|\s*unverified\s*\|", body, flags=re.IGNORECASE))
+    invalidated = len(re.findall(r"\|\s*invalidated\s*\|", body, flags=re.IGNORECASE))
+
+    why = extract_section(body, "Why We Came Here")
+    goal = extract_section(body, "Goal & Scope") or extract_section(body, "Objective")
+
+    return {
+        "path": path,
+        "stem": path.stem,
+        "meta": meta,
+        "title": title or path.stem,
+        "body": body,
+        "unverified_assumptions": unverified,
+        "invalidated_assumptions": invalidated,
+        "why": why,
+        "goal": goal,
+    }
+
+
+def extract_section(body: str, heading: str) -> str:
+    pattern = rf"^##\s+{re.escape(heading)}\s*$"
+    lines = body.splitlines()
+    capture = False
+    out: list[str] = []
+    for line in lines:
+        if re.match(pattern, line.strip()):
+            capture = True
+            continue
+        if capture:
+            if line.startswith("## "):
+                break
+            cleaned = re.sub(r"<!--.*?-->", "", line).strip()
+            if cleaned:
+                out.append(cleaned)
+    return " ".join(out)[:240]
+
+
+def update_frontmatter(path: Path, updates: dict[str, str]) -> None:
+    raw = path.read_text(encoding="utf-8")
+    if not raw.startswith("---\n"):
+        return
+    end = raw.find("\n---\n", 4)
+    if end == -1:
+        return
+    fm_lines = raw[4:end].splitlines()
+    body = raw[end + 5 :]
+    seen: set[str] = set()
+    new_lines: list[str] = []
+    for line in fm_lines:
+        if ":" in line and not line.lstrip().startswith("#"):
+            key = line.split(":", 1)[0].strip()
+            if key in updates:
+                new_lines.append(f'{key}: "{updates[key]}"')
+                seen.add(key)
+                continue
+        new_lines.append(line)
+    for key, val in updates.items():
+        if key not in seen:
+            new_lines.append(f'{key}: "{val}"')
+    path.write_text("---\n" + "\n".join(new_lines) + "\n---\n" + body, encoding="utf-8")
+
+
+def load_all_cards(wb: Path) -> list[dict[str, Any]]:
+    cards: list[dict[str, Any]] = []
+    for folder in CARD_DIRS.values():
+        d = wb / folder
+        if not d.is_dir():
+            continue
+        for md in sorted(d.glob("*.md")):
+            cards.append(parse_card(md))
+    return cards
+
+
+def strip_wikilink(val: str) -> str:
+    val = val.strip()
+    if val.startswith("[[") and val.endswith("]]"):
+        return val[2:-2].split("|", 1)[0]
+    return val
+
+
+def find_card(cards: list[dict[str, Any]], query: str) -> dict[str, Any] | None:
+    q = strip_wikilink(query).lower()
+    for c in cards:
+        cid = c["meta"].get("id", "").lower()
+        if cid == q or c["stem"].lower() == q:
+            return c
+    for c in cards:
+        if c["stem"].lower().startswith(q + "-") or c["meta"].get("id", "").lower() == q:
+            return c
+    return None
+
+
+def breadcrumb_chain(card: dict[str, Any], cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    chain: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    cur: dict[str, Any] | None = card
+    while cur is not None:
+        cid = cur["meta"].get("id", cur["stem"])
+        if cid in seen:
+            break
+        seen.add(cid)
+        chain.append(cur)
+        parent_ref = strip_wikilink(cur["meta"].get("parent", ""))
+        if not parent_ref or parent_ref == cur["stem"]:
+            break
+        cur = find_card(cards, parent_ref)
+    chain.reverse()
+    return chain
+
+
+def format_banner(card: dict[str, Any], cards: list[dict[str, Any]]) -> str:
+    chain = breadcrumb_chain(card, cards)
+    parts: list[str] = []
+    for c in chain:
+        cid = c["meta"].get("id", c["stem"])
+        short_title = re.sub(rf"^{re.escape(cid)}(\s*\[[^\]]+\])?:\s*", "", c["title"])
+        kind = c["meta"].get("kind", "")
+        if kind:
+            parts.append(f"{cid} [{kind}]: {short_title}")
+        else:
+            parts.append(f"{cid}: {short_title}")
+    trail = " > ".join(parts)
+    extras: list[str] = []
+    branch = card["meta"].get("branch", "")
+    if branch:
+        extras.append(f"branch: {branch}")
+    unv = card["unverified_assumptions"]
+    inv = card["invalidated_assumptions"]
+    if inv:
+        extras.append(f"! {inv} invalidated")
+    if unv:
+        extras.append(f"{unv} unverified assumptions")
+    if extras:
+        return f"{trail}  |  " + "  |  ".join(extras)
+    return trail
+
+
+# ---------------------------------------------------------------------------
+# Next ID allocation
+# ---------------------------------------------------------------------------
+
+def next_epic_id(wb: Path) -> str:
+    nums = [0]
+    for p in (wb / "epics").glob("E*.md"):
+        m = re.match(r"^E(\d+)", p.name)
+        if m:
+            nums.append(int(m.group(1)))
+    return f"E{max(nums) + 1:02d}"
+
+
+def next_plan_id(wb: Path, epic_id: str) -> str:
+    nums = [0]
+    prefix = f"{epic_id}-T" if epic_id else "P"
+    for p in (wb / "plans").glob(f"{prefix}*.md"):
+        m = re.match(rf"^{re.escape(prefix)}(\d+)", p.name)
+        if m:
+            nums.append(int(m.group(1)))
+    if epic_id:
+        return f"{epic_id}-T{max(nums) + 1}"
+    return f"P{max(nums) + 1:02d}"
+
+
+def next_explore_id(wb: Path, parent_id: str) -> str:
+    nums = [0]
+    prefix = f"{parent_id}-X"
+    for p in (wb / "explore").glob(f"{prefix}*.md"):
+        m = re.match(rf"^{re.escape(prefix)}(\d+)", p.name)
+        if m:
+            nums.append(int(m.group(1)))
+    return f"{parent_id}-X{max(nums) + 1}"
+
+
+def next_fya_id(wb: Path) -> str:
+    nums = [0]
+    for p in (wb / "fya").glob("FYA-*.md"):
+        m = re.match(r"^FYA-(\d+)", p.name)
+        if m:
+            nums.append(int(m.group(1)))
+    return f"FYA-{max(nums) + 1:03d}"
+
+
+def render_template(name: str, values: dict[str, str]) -> str:
+    tpl_path = TEMPLATE_DIR / f"{name}.md"
+    content = tpl_path.read_text(encoding="utf-8")
+    for k, v in values.items():
+        content = content.replace("{{" + k + "}}", v)
+    return content
+
+
+# ---------------------------------------------------------------------------
+# tmux integration (Option 1: 1 session per repo, 1 window per card + top banner)
+# ---------------------------------------------------------------------------
+
+def tmux_available() -> bool:
+    return shutil.which("tmux") is not None
+
+
+def tmux_session_name(repo_root: Path) -> str:
+    safe = re.sub(r"[^a-zA-Z0-9_-]+", "-", repo_root.name).strip("-") or "repo"
+    return f"wb-{safe}"
+
+
+def tmux_has_session(session: str) -> bool:
+    if not tmux_available():
+        return False
+    res = run_cmd(["tmux", "has-session", "-t", session], check=False)
+    return res.returncode == 0
+
+
+def tmux_open_window(
+    session: str,
+    window_name: str,
+    cwd: Path,
+    banner: str,
+    command: str = "",
+) -> None:
+    if not tmux_available():
+        return
+    if not tmux_has_session(session):
+        args = ["tmux"]
+        if TMUX_CONF.is_file():
+            args += ["-f", str(TMUX_CONF)]
+        args += ["new-session", "-d", "-s", session, "-n", window_name, "-c", str(cwd)]
+        run_cmd(args, check=False)
+        target = f"{session}:{window_name}"
+    else:
+        res = run_cmd(
+            ["tmux", "list-windows", "-t", session, "-F", "#{window_name}"],
+            check=False,
+        )
+        existing = res.stdout.splitlines() if res.returncode == 0 else []
+        if window_name in existing:
+            target = f"{session}:{window_name}"
+            run_cmd(["tmux", "select-window", "-t", target], check=False)
+        else:
+            run_cmd(
+                ["tmux", "new-window", "-t", session, "-n", window_name, "-c", str(cwd)],
+                check=False,
+            )
+            target = f"{session}:{window_name}"
+
+    run_cmd(["tmux", "set-option", "-p", "-t", target, "@wb_header", banner], check=False)
+    run_cmd(["tmux", "select-pane", "-t", target, "-T", banner], check=False)
+    if command:
+        run_cmd(["tmux", "send-keys", "-t", target, command, "Enter"], check=False)
+
+
+# ---------------------------------------------------------------------------
+# Subcommands
+# ---------------------------------------------------------------------------
+
+def cmd_init(args: argparse.Namespace) -> int:
+    root = get_main_repo_root()
+    wb = root / ".workbench"
+    for sub in CARD_DIRS.values():
+        (wb / sub).mkdir(parents=True, exist_ok=True)
+
+    base_dest = wb / "board.base"
+    base_src = TEMPLATE_DIR / "board.base"
+    if not base_dest.exists() and base_src.is_file():
+        shutil.copyfile(base_src, base_dest)
+
+    adrs_dir = root / "docs" / "adrs"
+    adrs_link = wb / "adrs"
+    if not args.no_adr_link and adrs_dir.is_dir() and not adrs_link.exists():
+        os.symlink(os.path.relpath(adrs_dir, wb), adrs_link)
+
+    print(f"Initialized workbench at {wb}")
+    return 0
+
+
+def ensure_workbench(root: Path) -> Path:
+    wb = root / ".workbench"
+    if not wb.exists():
+        for sub in CARD_DIRS.values():
+            (wb / sub).mkdir(parents=True, exist_ok=True)
+        base_src = TEMPLATE_DIR / "board.base"
+        if base_src.is_file() and not (wb / "board.base").exists():
+            shutil.copyfile(base_src, wb / "board.base")
+    return wb
+
+
+def cmd_new(args: argparse.Namespace) -> int:
+    root = get_repo_root()
+    wb = ensure_workbench(root)
+    cards = load_all_cards(wb)
+    today = datetime.date.today().isoformat()
+    slug = slugify(args.title)
+
+    if args.card_type == "epic":
+        cid = next_epic_id(wb)
+        filename = f"{cid}-{slug}"
+        path = wb / "epics" / f"{filename}.md"
+        content = render_template(
+            "epic",
+            {
+                "id": cid,
+                "title": args.title,
+                "filename": filename,
+                "date": today,
+            },
+        )
+        path.write_text(content, encoding="utf-8")
+    else:
+        epic_card = find_card(cards, args.epic) if args.epic else None
+        if args.epic and not epic_card:
+            print(f"Error: Epic '{args.epic}' not found.", file=sys.stderr)
+            return 1
+        epic_id = epic_card["meta"].get("id", "") if epic_card else ""
+        epic_link = f"[[{epic_card['stem']}]]" if epic_card else ""
+        cid = next_plan_id(wb, epic_id)
+        filename = f"{cid}-{slug}"
+        path = wb / "plans" / f"{filename}.md"
+        branch = args.branch or get_current_branch(root)
+        content = render_template(
+            "plan",
+            {
+                "id": cid,
+                "title": args.title,
+                "parent_link": epic_link,
+                "epic_link": epic_link,
+                "branch": branch,
+                "date": today,
+            },
+        )
+        path.write_text(content, encoding="utf-8")
+        if args.autonomy:
+            update_frontmatter(path, {"autonomy": args.autonomy})
+
+    card = parse_card(path)
+    all_cards = load_all_cards(wb)
+    if not args.no_tmux and os.environ.get("TMUX"):
+        banner = format_banner(card, all_cards)
+        session = tmux_session_name(get_main_repo_root())
+        win_name = f"{cid}:{slug[:14]}"
+        tmux_open_window(session, win_name, root, banner)
+
+    print(f"Created {path}")
+    return 0
+
+
+def cmd_explore(args: argparse.Namespace) -> int:
+    repo = get_repo_root()
+    main_repo = get_main_repo_root()
+    wb = ensure_workbench(repo)
+    cards = load_all_cards(wb)
+
+    parent = find_card(cards, args.parent)
+    if not parent:
+        print(f"Error: Parent card '{args.parent}' not found.", file=sys.stderr)
+        return 1
+
+    parent_id = parent["meta"].get("id", parent["stem"])
+    epic_link = parent["meta"].get("epic", "") or f"[[{parent['stem']}]]"
+    cid = next_explore_id(wb, parent_id)
+    slug = slugify(args.title)
+    filename = f"{cid}-{slug}"
+    path = wb / "explore" / f"{filename}.md"
+    today = datetime.date.today().isoformat()
+
+    branch = f"explore/{cid}-{slug}" if args.worktree else get_current_branch(repo)
+    wt_path_str = ""
+    target_dir = repo
+
+    if args.worktree:
+        wt_base = Path(
+            os.environ.get("WB_WORKTREE_ROOT", str(Path.home() / ".worktrees"))
+        ).expanduser()
+        wt_dir = wt_base / main_repo.name / filename
+        wt_dir.parent.mkdir(parents=True, exist_ok=True)
+        res = run_cmd(
+            ["git", "worktree", "add", "-b", branch, str(wt_dir)],
+            cwd=main_repo,
+            check=False,
+        )
+        if res.returncode != 0:
+            print(f"Error creating worktree: {res.stderr.strip()}", file=sys.stderr)
+            return 1
+        # Symlink main repo's .workbench into the worktree so Obsidian stays unified
+        wt_wb = wt_dir / ".workbench"
+        if not wt_wb.exists():
+            os.symlink(str(main_repo / ".workbench"), str(wt_wb))
+        wt_path_str = str(wt_dir)
+        target_dir = wt_dir
+
+    content = render_template(
+        "explore",
+        {
+            "id": cid,
+            "kind": args.kind,
+            "title": args.title,
+            "parent_link": f"[[{parent['stem']}]]",
+            "epic_link": epic_link,
+            "branch": branch,
+            "worktree": wt_path_str,
+            "date": today,
+        },
+    )
+    path.write_text(content, encoding="utf-8")
+
+    card = parse_card(path)
+    all_cards = load_all_cards(wb)
+    banner = format_banner(card, all_cards)
+
+    if not args.no_tmux and tmux_available() and (os.environ.get("TMUX") or args.open_tmux):
+        session = tmux_session_name(main_repo)
+        win_name = f"{cid.split('-')[-1]}:{slug[:14]}"
+        launch_cmd = args.agent or ""
+        tmux_open_window(session, win_name, target_dir, banner, command=launch_cmd)
+
+    print(f"Created {path}")
+    if wt_path_str:
+        print(f"Worktree: {wt_path_str} (branch: {branch})")
+    print(f"Banner:   {banner}")
+    return 0
+
+
+def cmd_fya(args: argparse.Namespace) -> int:
+    root = get_repo_root()
+    wb = ensure_workbench(root)
+    cards = load_all_cards(wb)
+    cid = next_fya_id(wb)
+    slug = slugify(args.title)
+    path = wb / "fya" / f"{cid}-{slug}.md"
+    today = datetime.date.today().isoformat()
+
+    parent_link = ""
+    epic_link = ""
+    if args.parent:
+        p = find_card(cards, args.parent)
+        if p:
+            parent_link = f"[[{p['stem']}]]"
+            epic_link = p["meta"].get("epic", "")
+    if args.epic:
+        e = find_card(cards, args.epic)
+        if e:
+            epic_link = f"[[{e['stem']}]]"
+
+    content = render_template(
+        "fya",
+        {
+            "id": cid,
+            "title": args.title,
+            "parent_link": parent_link,
+            "epic_link": epic_link,
+            "note": args.note or "- ",
+            "date": today,
+        },
+    )
+    path.write_text(content, encoding="utf-8")
+    print(f"Captured {cid}: {args.title} ({path})")
+    return 0
+
+
+def detect_active_card(root: Path, cards: list[dict[str, Any]]) -> dict[str, Any] | None:
+    env_card = os.environ.get("WB_CARD", "").strip()
+    if env_card:
+        c = find_card(cards, env_card)
+        if c:
+            return c
+
+    resolved_root = str(root.resolve())
+    for c in cards:
+        wt = c["meta"].get("worktree", "").strip()
+        if wt and str(Path(wt).expanduser().resolve()) == resolved_root:
+            return c
+
+    branch = get_current_branch(root)
+    if branch:
+        # Exact branch match first
+        for c in cards:
+            if c["meta"].get("branch", "") == branch:
+                return c
+        # Fallback: match card ID embedded in branch name (e.g. explore/E01-T2-X1-...)
+        for c in sorted(cards, key=lambda x: len(x["meta"].get("id", "")), reverse=True):
+            cid = c["meta"].get("id", "")
+            if cid and re.search(rf"(^|[/\-_]){re.escape(cid)}($|[/\-_])", branch, re.IGNORECASE):
+                return c
+    return None
+
+
+def cmd_context(args: argparse.Namespace) -> int:
+    start = Path(args.cwd).resolve() if args.cwd else Path.cwd()
+    root = get_repo_root(start)
+    wb = root / ".workbench"
+    if not wb.is_dir():
+        if args.json:
+            print(json.dumps({"has_workbench": False}))
+        else:
+            print("No .workbench/ found in this repository.")
+        return 0
+
+    cards = load_all_cards(wb)
+    active = detect_active_card(root, cards)
+    branch = get_current_branch(root)
+
+    if not active:
+        payload = {
+            "has_workbench": True,
+            "active_card": None,
+            "branch": branch,
+            "active_epics": [
+                c["meta"].get("id", c["stem"])
+                for c in cards
+                if c["meta"].get("type") == "epic" and c["meta"].get("status") == "active"
+            ],
+            "fya_inbox_count": sum(
+                1 for c in cards if c["meta"].get("type") == "fya" and c["meta"].get("status") == "inbox"
+            ),
+        }
+        if args.json:
+            print(json.dumps(payload))
+        else:
+            print(f"Workbench active (branch: {branch or 'detached'}), no card matched.")
+        return 0
+
+    banner = format_banner(active, cards)
+    chain = breadcrumb_chain(active, cards)
+    summary_lines = [
+        f"Workbench Breadcrumb: {banner}",
+        f"Card: {active['path'].relative_to(root)} (status: {active['meta'].get('status', '')}, autonomy: {active['meta'].get('autonomy', 'gated')})",
+    ]
+    if active["why"]:
+        summary_lines.append(f"Why we came here: {active['why']}")
+    elif active["goal"]:
+        summary_lines.append(f"Goal: {active['goal']}")
+    if len(chain) > 1 and chain[-2]["goal"]:
+        summary_lines.append(f"Parent intent ({chain[-2]['meta'].get('id', '')}): {chain[-2]['goal']}")
+    if active["invalidated_assumptions"]:
+        summary_lines.append(f"WARNING: {active['invalidated_assumptions']} invalidated assumption(s) on this card.")
+    if active["unverified_assumptions"]:
+        summary_lines.append(f"Open assumptions: {active['unverified_assumptions']} unverified.")
+
+    payload = {
+        "has_workbench": True,
+        "active_card": active["meta"].get("id", active["stem"]),
+        "card_path": str(active["path"]),
+        "banner": banner,
+        "branch": branch,
+        "autonomy": active["meta"].get("autonomy", "gated"),
+        "summary": "\n".join(summary_lines),
+    }
+    if args.json:
+        print(json.dumps(payload))
+    else:
+        print(payload["summary"])
+    return 0
+
+
+def cmd_tree(args: argparse.Namespace) -> int:
+    root = get_repo_root()
+    wb = root / ".workbench"
+    if not wb.is_dir():
+        print("No .workbench/ initialized. Run `wb init` first.")
+        return 0
+
+    cards = load_all_cards(wb)
+    visible = [
+        c for c in cards
+        if args.all or c["meta"].get("status") not in ("done", "discarded")
+    ]
+
+    by_parent: dict[str, list[dict[str, Any]]] = {}
+    roots: list[dict[str, Any]] = []
+    fya_cards: list[dict[str, Any]] = []
+
+    for c in visible:
+        ctype = c["meta"].get("type", "")
+        if ctype == "fya":
+            fya_cards.append(c)
+            continue
+        p = strip_wikilink(c["meta"].get("parent", ""))
+        if not p or ctype == "epic":
+            roots.append(c)
+        else:
+            parent_card = find_card(cards, p)
+            key = parent_card["stem"] if parent_card else p
+            by_parent.setdefault(key, []).append(c)
+
+    def render_node(card: dict[str, Any], indent: str = "") -> None:
+        m = card["meta"]
+        cid = m.get("id", card["stem"])
+        status = m.get("status", "")
+        kind = f"/{m['kind']}" if m.get("kind") else ""
+        tag = f"[{m.get('type', '?')}{kind} | {status}]"
+        extras: list[str] = []
+        if m.get("worktree"):
+            extras.append("wt")
+        if card["unverified_assumptions"]:
+            extras.append(f"{card['unverified_assumptions']}A?")
+        if card["invalidated_assumptions"]:
+            extras.append(f"!{card['invalidated_assumptions']}A!")
+        suffix = f" ({', '.join(extras)})" if extras else ""
+        print(f"{indent}{cid} {tag} {card['title']}{suffix}")
+        for child in by_parent.get(card["stem"], []):
+            render_node(child, indent + "  └─ ")
+
+    if not roots and not fya_cards:
+        print("Workbench is empty.")
+        return 0
+
+    for r in roots:
+        render_node(r)
+
+    if fya_cards:
+        print(f"\nFYA Inbox ({len(fya_cards)}):")
+        for f in fya_cards:
+            print(f"  • {f['meta'].get('id', f['stem'])}: {f['title']}")
+    return 0
+
+
+def cmd_close(args: argparse.Namespace) -> int:
+    root = get_repo_root()
+    main_repo = get_main_repo_root()
+    wb = root / ".workbench"
+    cards = load_all_cards(wb)
+    card = find_card(cards, args.card_id)
+    if not card:
+        print(f"Error: Card '{args.card_id}' not found.", file=sys.stderr)
+        return 1
+
+    new_status = "discarded" if args.discard else "done"
+    wt = card["meta"].get("worktree", "").strip()
+    updates = {"status": new_status}
+
+    if wt and Path(wt).exists():
+        wt_path = Path(wt)
+        wt_wb_link = wt_path / ".workbench"
+        removed_link_target: str | None = None
+        if wt_wb_link.is_symlink():
+            removed_link_target = os.readlink(wt_wb_link)
+            wt_wb_link.unlink()
+
+        rm_args = ["git", "worktree", "remove"]
+        if args.force:
+            rm_args.append("--force")
+        rm_args.append(wt)
+        res = run_cmd(rm_args, cwd=main_repo, check=False)
+        if res.returncode != 0:
+            if removed_link_target is not None and not wt_wb_link.exists():
+                os.symlink(removed_link_target, wt_wb_link)
+            print(
+                f"Error removing worktree {wt}: {res.stderr.strip()}\n"
+                "Commit/clean changes or re-run with --force.",
+                file=sys.stderr,
+            )
+            return 1
+        updates["worktree"] = ""
+        print(f"Removed worktree {wt}")
+
+    update_frontmatter(card["path"], updates)
+    print(f"Marked {card['meta'].get('id', card['stem'])} as {new_status}.")
+    print("Next: run `/rollup` to feed learnings and assumption updates back to the parent Plan/Epic.")
+    return 0
+
+
+def cmd_attach(args: argparse.Namespace) -> int:
+    if not tmux_available():
+        print("Error: tmux is not installed.", file=sys.stderr)
+        return 1
+    root = get_repo_root()
+    main_repo = get_main_repo_root()
+    session = tmux_session_name(main_repo)
+    wb = root / ".workbench"
+    banner = f"{main_repo.name} | {get_current_branch(root) or 'main'}"
+    if wb.is_dir():
+        cards = load_all_cards(wb)
+        active = detect_active_card(root, cards)
+        if active:
+            banner = format_banner(active, cards)
+
+    if not tmux_has_session(session):
+        tmux_open_window(session, "main", root, banner)
+
+    if os.environ.get("TMUX"):
+        os.execvp("tmux", ["tmux", "switch-client", "-t", session])
+    else:
+        os.execvp("tmux", ["tmux", "attach-session", "-t", session])
+    return 0
+
+
+def cmd_go(args: argparse.Namespace) -> int:
+    if not tmux_available():
+        print("Error: tmux is not installed.", file=sys.stderr)
+        return 1
+    root = get_repo_root()
+    main_repo = get_main_repo_root()
+    wb = root / ".workbench"
+    cards = load_all_cards(wb)
+    card = find_card(cards, args.card_id)
+    if not card:
+        print(f"Error: Card '{args.card_id}' not found.", file=sys.stderr)
+        return 1
+
+    cid = card["meta"].get("id", card["stem"])
+    slug = slugify(card["title"], max_len=14)
+    target_dir = Path(card["meta"]["worktree"]) if card["meta"].get("worktree") else root
+    session = tmux_session_name(main_repo)
+    banner = format_banner(card, cards)
+    tmux_open_window(session, f"{cid}:{slug}", target_dir, banner)
+    if not os.environ.get("TMUX"):
+        os.execvp("tmux", ["tmux", "attach-session", "-t", session])
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# CLI Entrypoint
+# ---------------------------------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="wb", description="Local agentic workbench CLI")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    p_init = sub.add_parser("init", help="Initialize .workbench/ vault in this repo")
+    p_init.add_argument("--no-adr-link", action="store_true", help="Skip symlinking docs/adrs")
+    p_init.set_defaults(func=cmd_init)
+
+    p_new = sub.add_parser("new", help="Create a new epic or plan card")
+    p_new.add_argument("card_type", choices=["epic", "plan"])
+    p_new.add_argument("title")
+    p_new.add_argument("--epic", help="Parent Epic ID (for plans)")
+    p_new.add_argument("--branch", help="Git branch name")
+    p_new.add_argument("--autonomy", choices=["gated", "pattern-extension"])
+    p_new.add_argument("--no-tmux", action="store_true")
+    p_new.set_defaults(func=cmd_new)
+
+    p_exp = sub.add_parser("explore", help="Create a gotcha or option spike (optionally in a git worktree)")
+    p_exp.add_argument("parent", help="Parent Plan or Epic ID (e.g., E01-T2)")
+    p_exp.add_argument("title")
+    p_exp.add_argument("--kind", choices=["gotcha", "spike"], default="gotcha")
+    p_exp.add_argument("--worktree", action="store_true", help="Isolate in a git worktree sharing .workbench/")
+    p_exp.add_argument("--agent", choices=["agy", "claude"], help="Auto-launch agent in new tmux window")
+    p_exp.add_argument("--open-tmux", action="store_true", help="Create tmux window even when invoked outside tmux")
+    p_exp.add_argument("--no-tmux", action="store_true")
+    p_exp.set_defaults(func=cmd_explore)
+
+    p_fya = sub.add_parser("fya", help="Non-blocking capture into .workbench/fya/")
+    p_fya.add_argument("title")
+    p_fya.add_argument("--note", default="")
+    p_fya.add_argument("--epic", default="")
+    p_fya.add_argument("--parent", default="")
+    p_fya.set_defaults(func=cmd_fya)
+
+    p_tree = sub.add_parser("tree", help="Display live breadcrumb hierarchy")
+    p_tree.add_argument("--all", action="store_true", help="Include done/discarded cards")
+    p_tree.set_defaults(func=cmd_tree)
+
+    p_ctx = sub.add_parser("context", help="Print active breadcrumb context for current branch/worktree")
+    p_ctx.add_argument("--json", action="store_true")
+    p_ctx.add_argument("--cwd", default="")
+    p_ctx.set_defaults(func=cmd_context)
+
+    p_close = sub.add_parser("close", help="Close card and clean up its worktree if present")
+    p_close.add_argument("card_id")
+    p_close.add_argument("--discard", action="store_true", help="Mark as discarded instead of done")
+    p_close.add_argument("--force", action="store_true", help="Force-remove worktree even if dirty")
+    p_close.set_defaults(func=cmd_close)
+
+    p_att = sub.add_parser("attach", help="Attach to (or create) this repo's persistent tmux session")
+    p_att.set_defaults(func=cmd_attach)
+
+    p_go = sub.add_parser("go", help="Jump to (or open) the tmux window for a card")
+    p_go.add_argument("card_id")
+    p_go.set_defaults(func=cmd_go)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,11 @@
+{
+  "workbench-breadcrumb": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ~/agent-kit/hooks/session-start.py --format agy",
+        "timeout": 5
+      }
+    ]
+  }
+}
