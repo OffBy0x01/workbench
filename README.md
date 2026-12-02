@@ -26,10 +26,11 @@ Make sure `~/.local/bin` is on your `PATH`, then in any git repository:
 
 ```bash
 wb init        # Creates .workbench/ + Obsidian board.base (+ links docs/adrs if present)
+wb ob          # Registers & opens this repo's .workbench/ vault in Obsidian
 wb attach      # Starts/attaches the repo's restart-proof tmux session inside VS Code or iTerm
 ```
 
-Open `<repo>/.workbench/` as a vault in **Obsidian** and open `board.base` for your live Status Board, Active Hierarchy, Open Explorations, and FYA Inbox.
+Open `<repo>/.workbench/` in **Obsidian** with `wb ob` (or `wb ob --file board.base`) for your live Status Board, Active Hierarchy, Open Explorations, and FYA Inbox. If Obsidian is already running and this project's vault hasn't been registered yet, `wb ob` cleanly restarts Obsidian after registering it in `obsidian.json` so it loads without a "vault not found" error.
 
 ---
 
@@ -57,6 +58,7 @@ wb fya "Tighten strict-null lint rule" --epic E01          # Instant non-blockin
 wb tree                                                    # Live hierarchy + assumption counters
 wb context                                                 # Print active breadcrumb for current branch/worktree
 wb go E01-T1-X2                                            # Jump to (or open) card's tmux window
+wb ob [--file board.base] [--no-restart]                   # Open project's .workbench/ vault in Obsidian
 wb close E01-T1-X2 --discard                               # Close card & remove its worktree cleanly
 ```
 
@@ -74,5 +76,6 @@ wb close E01-T1-X2 --discard                               # Close card & remove
 ## Configuration Environment Variables
 
 - `WB_WORKTREE_ROOT` — Base directory for `wb explore --worktree` (default: `~/.worktrees`).
+- `WB_OBSIDIAN_CONFIG` — Override path to Obsidian's `obsidian.json` (auto-detected on macOS and Linux).
 - `WB_CARD` — Override active card ID detection for `wb context` / `SessionStart` hook.
 - `WB_ALLOW_COMMIT_BODY=1` — Temporarily allow multi-line commit messages in `hooks/commit-msg`.

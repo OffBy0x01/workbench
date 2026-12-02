@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import importlib.machinery
+import importlib.util
 import json
 import os
 import subprocess
@@ -10,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 KIT_ROOT = Path(__file__).resolve().parent.parent
 WB_BIN = KIT_ROOT / "bin" / "wb"
@@ -169,6 +172,96 @@ class WorkbenchTestCase(unittest.TestCase):
         msg_file.write_text("feat(auth): " + "a" * 65 + "\n", encoding="utf-8")
         res = run(["bash", str(COMMIT_HOOK), str(msg_file)], self.repo)
         self.assertNotEqual(res.returncode, 0)
+
+    def _load_wb_module(self):
+        loader = importlib.machinery.SourceFileLoader("wb_mod", str(WB_BIN))
+        spec = importlib.util.spec_from_loader("wb_mod", loader)
+        assert spec is not None
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+        return mod
+
+    def test_wb_ob_registration_and_restart_order(self) -> None:
+        wb_mod = self._load_wb_module()
+        obs_cfg = self.base / "obsidian" / "obsidian.json"
+        obs_cfg.parent.mkdir(parents=True)
+        obs_cfg.write_text(
+            json.dumps({"vaults": {"1111222233334444": {"path": "/other/vault", "ts": 1}}}),
+            encoding="utf-8",
+        )
+
+        # Create a worktree so we can also verify `wb ob` resolves the main repo's .workbench
+        self.wb("init")
+        self.wb("new", "epic", "Auth")
+        self.wb("explore", "E01", "Spike", "--kind", "spike", "--worktree")
+        wt_dir = self.wt_root / "demo-repo" / "E01-X1-spike"
+
+        events: list[str] = []
+        opened_uris: list[str] = []
+        orig_cwd = os.getcwd()
+        try:
+            os.chdir(wt_dir)
+            with mock.patch.dict(os.environ, {"WB_OBSIDIAN_CONFIG": str(obs_cfg)}):
+                # Case 1: Unregistered vault while Obsidian IS running -> stop BEFORE writing config, then open
+                def fake_stop() -> bool:
+                    # Verify obsidian.json has NOT been modified yet when stopping
+                    data = json.loads(obs_cfg.read_text(encoding="utf-8"))
+                    self.assertEqual(len(data["vaults"]), 1)
+                    events.append("stop")
+                    return True
+
+                def fake_open(uri: str) -> None:
+                    events.append("open")
+                    opened_uris.append(uri)
+
+                with (
+                    mock.patch.object(wb_mod, "is_obsidian_running", return_value=True),
+                    mock.patch.object(wb_mod, "stop_obsidian", side_effect=fake_stop),
+                    mock.patch.object(wb_mod, "open_obsidian_uri", side_effect=fake_open),
+                ):
+                    rc = wb_mod.main(["ob", "--file", "board.base"])
+                    self.assertEqual(rc, 0)
+
+                self.assertEqual(events, ["stop", "open"])
+                data = json.loads(obs_cfg.read_text(encoding="utf-8"))
+                self.assertEqual(len(data["vaults"]), 2)
+                # Existing vault preserved; new vault points to MAIN repo's .workbench (not worktree symlink)
+                self.assertIn("1111222233334444", data["vaults"])
+                new_ids = [k for k in data["vaults"] if k != "1111222233334444"]
+                self.assertEqual(len(new_ids), 1)
+                new_id = new_ids[0]
+                self.assertEqual(len(new_id), 16)
+                self.assertEqual(
+                    Path(data["vaults"][new_id]["path"]).resolve(),
+                    (self.repo / ".workbench").resolve(),
+                )
+                self.assertTrue((self.repo / ".workbench" / ".obsidian").is_dir())
+                self.assertEqual(
+                    opened_uris[-1],
+                    f"obsidian://open?vault={new_id}&file=board.base",
+                )
+
+                # Case 2: Already registered vault while Obsidian IS running -> NO restart!
+                events.clear()
+                with (
+                    mock.patch.object(wb_mod, "is_obsidian_running", return_value=True),
+                    mock.patch.object(wb_mod, "stop_obsidian", side_effect=AssertionError("should not restart")),
+                    mock.patch.object(wb_mod, "open_obsidian_uri", side_effect=fake_open),
+                ):
+                    rc = wb_mod.main(["ob"])
+                    self.assertEqual(rc, 0)
+
+                self.assertEqual(events, ["open"])
+                self.assertEqual(opened_uris[-1], f"obsidian://open?vault={new_id}")
+
+                # Case 3: Unregistered vault with --no-restart while Obsidian IS running -> error, no edit
+                obs_cfg.write_text(json.dumps({"vaults": {}}), encoding="utf-8")
+                with mock.patch.object(wb_mod, "is_obsidian_running", return_value=True):
+                    rc = wb_mod.main(["ob", "--no-restart"])
+                    self.assertEqual(rc, 1)
+                self.assertEqual(json.loads(obs_cfg.read_text(encoding="utf-8"))["vaults"], {})
+        finally:
+            os.chdir(orig_cwd)
 
 
 if __name__ == "__main__":
