@@ -186,6 +186,53 @@ class WorkbenchTestCase(unittest.TestCase):
         loader.exec_module(mod)
         return mod
 
+    def test_wb_attach_bootstraps_agent_and_shell(self) -> None:
+        wb_mod = self._load_wb_module()
+        orig_cwd = os.getcwd()
+        try:
+            os.chdir(self.repo)
+            opened: list[tuple[str, str, str, bool]] = []
+
+            def fake_open(session, window_name, cwd, banner, command="", select=True):
+                opened.append((session, window_name, command, select))
+
+            with mock.patch.dict(os.environ, {"SHELL": "/bin/zsh", "WB_AGENT": "agy", "TMUX": ""}):
+                # Case 1: Fresh session -> spawns 1:agy (focused, launched) + 2:zsh (background)
+                with (
+                    mock.patch.object(wb_mod, "tmux_available", return_value=True),
+                    mock.patch.object(wb_mod, "tmux_has_session", return_value=False),
+                    mock.patch.object(wb_mod.shutil, "which", side_effect=lambda x: f"/usr/bin/{x}"),
+                    mock.patch.object(wb_mod, "tmux_open_window", side_effect=fake_open),
+                    mock.patch.object(wb_mod.os, "execvp") as exec_mock,
+                ):
+                    rc = wb_mod.main(["attach"])
+                    self.assertEqual(rc, 0)
+                    exec_mock.assert_called_once_with("tmux", ["tmux", "attach-session", "-t", "wb-demo-repo"])
+
+                self.assertEqual(
+                    opened,
+                    [
+                        ("wb-demo-repo", "agy", "agy", True),
+                        ("wb-demo-repo", "zsh", "", False),
+                    ],
+                )
+
+                # Case 2: Existing session missing zsh -> recreates only zsh in background
+                opened.clear()
+                with (
+                    mock.patch.object(wb_mod, "tmux_available", return_value=True),
+                    mock.patch.object(wb_mod, "tmux_has_session", return_value=True),
+                    mock.patch.object(wb_mod, "tmux_list_windows", return_value=["E01-T1"]),
+                    mock.patch.object(wb_mod, "tmux_open_window", side_effect=fake_open),
+                    mock.patch.object(wb_mod.os, "execvp"),
+                ):
+                    rc = wb_mod.main(["attach"])
+                    self.assertEqual(rc, 0)
+
+                self.assertEqual(opened, [("wb-demo-repo", "zsh", "", False)])
+        finally:
+            os.chdir(orig_cwd)
+
     def test_wb_ui_server_api(self) -> None:
         if str(KIT_ROOT / "lib") not in sys.path:
             sys.path.insert(0, str(KIT_ROOT / "lib"))
