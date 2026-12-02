@@ -329,6 +329,11 @@ def cmd_fya(args: argparse.Namespace) -> int:
     return 0
 
 
+def _clean_card_title(card: dict[str, Any]) -> str:
+    cid = card["meta"].get("id", card["stem"])
+    return re.sub(rf"^{re.escape(cid)}(\s*\[[^\]]+\])?:\s*", "", card["title"])
+
+
 def detect_active_card(root: Path, cards: list[dict[str, Any]]) -> dict[str, Any] | None:
     env_card = os.environ.get("WB_CARD", "").strip()
     if env_card:
@@ -336,20 +341,24 @@ def detect_active_card(root: Path, cards: list[dict[str, Any]]) -> dict[str, Any
         if c:
             return c
 
+    open_cards = [
+        c for c in cards if c["meta"].get("status") not in ("done", "discarded")
+    ]
+
     resolved_root = str(root.resolve())
-    for c in cards:
+    for c in open_cards:
         wt = c["meta"].get("worktree", "").strip()
         if wt and str(Path(wt).expanduser().resolve()) == resolved_root:
             return c
 
     branch = get_current_branch(root)
     if branch:
-        # Exact branch match first
-        for c in cards:
-            if c["meta"].get("branch", "") == branch:
+        # Exact branch match first (skip default branches unless explicitly tied to a non-done card)
+        for c in open_cards:
+            if c["meta"].get("branch", "") == branch and branch not in ("main", "master"):
                 return c
         # Fallback: match card ID embedded in branch name (e.g. explore/E01-T2-X1-...)
-        for c in sorted(cards, key=lambda x: len(x["meta"].get("id", "")), reverse=True):
+        for c in sorted(open_cards, key=lambda x: len(x["meta"].get("id", "")), reverse=True):
             cid = c["meta"].get("id", "")
             if cid and re.search(rf"(^|[/\-_]){re.escape(cid)}($|[/\-_])", branch, re.IGNORECASE):
                 return c
@@ -372,6 +381,36 @@ def cmd_context(args: argparse.Namespace) -> int:
     branch = get_current_branch(root)
 
     if not active:
+        open_work = [
+            c
+            for c in cards
+            if c["meta"].get("type") in ("epic", "plan", "explore")
+            and c["meta"].get("status") not in ("done", "discarded")
+        ]
+        fya_inbox = [
+            c
+            for c in cards
+            if c["meta"].get("type") == "fya" and c["meta"].get("status") == "inbox"
+        ]
+        summary_lines = [
+            f"Workbench active in this repo (branch: {branch or 'detached'}). Run `wb tree` or read `.workbench/` cards to pick up or track work.",
+        ]
+        if open_work:
+            items = ", ".join(
+                f"{c['meta'].get('id', c['stem'])} ({_clean_card_title(c)})"
+                for c in open_work[:6]
+            )
+            extra = f" (+{len(open_work) - 6} more)" if len(open_work) > 6 else ""
+            summary_lines.append(f"Open cards: {items}{extra}")
+        if fya_inbox:
+            items = ", ".join(
+                f"{c['meta'].get('id', c['stem'])} ({_clean_card_title(c)})"
+                for c in fya_inbox[:6]
+            )
+            extra = f" (+{len(fya_inbox) - 6} more)" if len(fya_inbox) > 6 else ""
+            summary_lines.append(f"FYA Inbox ({len(fya_inbox)}): {items}{extra}")
+
+        summary = "\n".join(summary_lines)
         payload = {
             "has_workbench": True,
             "active_card": None,
@@ -381,14 +420,13 @@ def cmd_context(args: argparse.Namespace) -> int:
                 for c in cards
                 if c["meta"].get("type") == "epic" and c["meta"].get("status") == "active"
             ],
-            "fya_inbox_count": sum(
-                1 for c in cards if c["meta"].get("type") == "fya" and c["meta"].get("status") == "inbox"
-            ),
+            "fya_inbox_count": len(fya_inbox),
+            "summary": summary,
         }
         if args.json:
             print(json.dumps(payload))
         else:
-            print(f"Workbench active (branch: {branch or 'detached'}), no card matched.")
+            print(summary)
         return 0
 
     banner = format_banner(active, cards)

@@ -11,6 +11,10 @@ Personal engineering working memory lives in a gitignored `.workbench/` folder a
 - **Explore (`.workbench/explore/E##-T#-X#-*.md`)**: Unified card for mid-flight **gotchas** (`kind: gotcha`) and non-destructive **option spikes** (`kind: spike`). Always records *"Why we came here"*, findings, and impact on parent.
 - **FYA (`.workbench/fya/FYA-###-*.md`)**: Non-blocking queue for side ideas ("for your attention") noticed while working on another task.
 
+### Workbench CLI (`wb`)
+- Prefer the `wb` CLI (`wb tree`, `wb new epic|plan`, `wb explore`, `wb fya`, `wb close`, `wb context`) for reading and mutating `.workbench/` cards so IDs, links, worktrees, and tmux banners stay consistent.
+- When the user references a card ID (`E##`, `E##-T#`, `E##-T#-X#`, `FYA-###`) or asks to pick up queued work, inspect `wb tree` and read the matching `.workbench/` card first, then close (`wb close <id>`) or roll it up when done.
+
 ### Autonomy Gate
 - **Default (`autonomy: gated`)**: Develop and confirm a clear `plan` before writing production code. Never hide architectural or design decisions inside autonomous runs.
 - **Autonomous (`autonomy: pattern-extension`)**: Full end-to-end execution is allowed *only* when extending an established pattern with no downstream architectural implications. If an unexpected architectural choice appears mid-flight, pause and surface it.

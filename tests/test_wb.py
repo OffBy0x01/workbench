@@ -130,6 +130,14 @@ class WorkbenchTestCase(unittest.TestCase):
         self.assertEqual(claude_json["hookSpecificOutput"]["hookEventName"], "SessionStart")
         self.assertIn("E01-T1-X2", claude_json["hookSpecificOutput"]["additionalContext"])
 
+        # 7b. SessionStart on main (no matched branch card) still injects open cards & FYA inbox
+        main_hook_in = json.dumps({"cwd": str(self.repo)})
+        main_agy = run([sys.executable, str(SESSION_HOOK), "--format", "agy"], self.repo, env=self.env, stdin_text=main_hook_in)
+        self.assertEqual(main_agy.returncode, 0, main_agy.stderr)
+        main_msg = json.loads(main_agy.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"]
+        self.assertIn("FYA-001 (Tighten eslint nulls)", main_msg)
+        self.assertIn("E01 (Auth Overhaul)", main_msg)
+
         # 8. wb tree renders hierarchy & FYA inbox without duplicated IDs
         tree_res = self.wb("tree")
         self.assertEqual(tree_res.returncode, 0, tree_res.stderr)
