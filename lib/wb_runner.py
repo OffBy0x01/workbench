@@ -49,8 +49,10 @@ class AgyRunner(AgentRunner):
     name = "agy"
 
     def build_command(self, prompt: str, config: dict[str, Any]) -> list[str]:
-        mode = str(config.get("agy_mode") or "auto").strip()
-        cmd = ["agy", "-p", prompt, "--output-format", "text", "--mode", mode]
+        mode = str(config.get("agy_mode") if "agy_mode" in config else "accept-edits").strip()
+        cmd = ["agy", "-p", prompt, "--output-format", "text"]
+        if mode and mode.lower() != "default":
+            cmd += ["--mode", mode]
         extra = os.environ.get("WB_AGY_FLAGS", "").strip()
         if extra:
             cmd.extend(shlex.split(extra))
@@ -61,8 +63,10 @@ class ClaudeRunner(AgentRunner):
     name = "claude"
 
     def build_command(self, prompt: str, config: dict[str, Any]) -> list[str]:
-        pmode = str(config.get("claude_permission_mode") or "acceptEdits").strip()
-        cmd = ["claude", "-p", prompt, "--output-format", "text", "--permission-mode", pmode]
+        pmode = str(config.get("claude_permission_mode") if "claude_permission_mode" in config else "acceptEdits").strip()
+        cmd = ["claude", "-p", prompt, "--output-format", "text"]
+        if pmode and pmode.lower() != "default":
+            cmd += ["--permission-mode", pmode]
         extra = os.environ.get("WB_CLAUDE_FLAGS", "").strip()
         if extra:
             cmd.extend(shlex.split(extra))

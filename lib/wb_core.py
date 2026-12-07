@@ -30,7 +30,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "auto_dispatch_subtickets": False,
     "notifications": "os",  # os | ui | none
     "max_concurrency": 2,
-    "agy_mode": "auto",
+    "agy_mode": "accept-edits",
     "claude_permission_mode": "acceptEdits",
 }
 

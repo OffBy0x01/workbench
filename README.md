@@ -90,7 +90,7 @@ wb close E01-T1-X2 --discard                               # Close card & remove
 - `WB_AUTO_DISPATCH_SUBTICKETS` — `1` to auto-dispatch child subtickets created by agents (default: `0`, queue for Tech Lead approval).
 - `WB_NOTIFICATIONS` — Notification channel: `os` (default, desktop notification + UI badge), `ui`, or `none`.
 - `WB_MAX_CONCURRENCY` — Max parallel headless ticket runs (default: `2`).
-- `WB_AGY_MODE` / `WB_CLAUDE_PERMISSION_MODE` — Override headless execution modes (defaults: `auto` / `acceptEdits`).
+- `WB_AGY_MODE` / `WB_CLAUDE_PERMISSION_MODE` — Override headless execution modes (defaults: `accept-edits` / `acceptEdits`; set to `default` to omit the flag).
 - `WB_WORKTREE_ROOT` — Base directory for isolated ticket worktrees (default: `~/.worktrees`).
 - `WB_CARD` — Override active card ID detection for `wb context` / `SessionStart` hook.
 - `WB_ALLOW_COMMIT_BODY=1` — Temporarily allow multi-line commit messages in `hooks/commit-msg`.

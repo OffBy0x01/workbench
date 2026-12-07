@@ -361,10 +361,14 @@ class WorkbenchTestCase(unittest.TestCase):
         import wb_ui
 
         # 1. Verify Strategy runners produce exact agy & claude headless commands
-        agy_cmd = wb_runner.AgyRunner().build_command("do work", {"agy_mode": "auto"})
-        self.assertEqual(agy_cmd[:6], ["agy", "-p", "do work", "--output-format", "text", "--mode"])
+        agy_cmd = wb_runner.AgyRunner().build_command("do work", {"agy_mode": "accept-edits"})
+        self.assertEqual(agy_cmd, ["agy", "-p", "do work", "--output-format", "text", "--mode", "accept-edits"])
+        self.assertEqual(
+            wb_runner.AgyRunner().build_command("do work", {"agy_mode": "default"}),
+            ["agy", "-p", "do work", "--output-format", "text"],
+        )
         claude_cmd = wb_runner.ClaudeRunner().build_command("do work", {"claude_permission_mode": "acceptEdits"})
-        self.assertEqual(claude_cmd[:6], ["claude", "-p", "do work", "--output-format", "text", "--permission-mode"])
+        self.assertEqual(claude_cmd, ["claude", "-p", "do work", "--output-format", "text", "--permission-mode", "acceptEdits"])
 
         # 2. Create deterministic mock headless runner script
         fake_agent = self.base / "fake_agent.py"

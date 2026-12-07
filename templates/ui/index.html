@@ -448,7 +448,7 @@
     <div class="field">
       <label>agy --mode / claude --permission-mode</label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <input id="sAgyMode" type="text" placeholder="auto" />
+        <input id="sAgyMode" type="text" placeholder="accept-edits" />
         <input id="sClaudeMode" type="text" placeholder="acceptEdits" />
       </div>
     </div>
@@ -1394,7 +1394,7 @@ function openSettingsModal() {
   $('sNotif').value = c.notifications || 'os';
   $('sConcurrency').value = c.max_concurrency || 2;
   $('sAutoSub').checked = !!c.auto_dispatch_subtickets;
-  $('sAgyMode').value = c.agy_mode || 'auto';
+  $('sAgyMode').value = c.agy_mode || 'accept-edits';
   $('sClaudeMode').value = c.claude_permission_mode || 'acceptEdits';
   $('settingsBackdrop').classList.add('open');
 }
@@ -1476,7 +1476,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
         notifications: $('sNotif').value,
         max_concurrency: parseInt($('sConcurrency').value || '2', 10),
         auto_dispatch_subtickets: $('sAutoSub').checked,
-        agy_mode: $('sAgyMode').value.trim() || 'auto',
+        agy_mode: $('sAgyMode').value.trim() || 'accept-edits',
         claude_permission_mode: $('sClaudeMode').value.trim() || 'acceptEdits',
       }),
     });
