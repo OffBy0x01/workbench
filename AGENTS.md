@@ -11,9 +11,12 @@ Personal engineering working memory lives in a gitignored `.workbench/` folder a
 - **Explore (`.workbench/explore/E##-T#-X#-*.md`)**: Unified card for mid-flight **gotchas** (`kind: gotcha`) and non-destructive **option spikes** (`kind: spike`). Always records *"Why we came here"*, findings, and impact on parent.
 - **FYA (`.workbench/fya/FYA-###-*.md`)**: Non-blocking queue for side ideas ("for your attention") noticed while working on another task.
 
-### Workbench CLI (`wb`)
-- Prefer the `wb` CLI (`wb tree`, `wb new epic|plan`, `wb explore`, `wb fya`, `wb close`, `wb context`) for reading and mutating `.workbench/` cards so IDs, links, worktrees, and tmux banners stay consistent.
-- When the user references a card ID (`E##`, `E##-T#`, `E##-T#-X#`, `FYA-###`) or asks to pick up queued work, inspect `wb tree` and read the matching `.workbench/` card first, then close (`wb close <id>`) or roll it up when done.
+### Workbench CLI (`wb`) & Issue-Driven Tech Lead Protocol
+- Agents operate strictly from `.workbench/` tickets—treat the ticket card and its `## Thread` as the source of truth rather than relying on long-lived chat history.
+- Prefer the `wb` CLI (`wb tree`, `wb new epic|plan`, `wb explore`, `wb fya`, `wb ping`, `wb comment`, `wb close`, `wb context`) for reading and mutating `.workbench/` cards so IDs, links, worktrees, and notifications stay consistent.
+- When the user references a card ID (`E##`, `E##-T#`, `E##-T#-X#`, `FYA-###`) or asks to pick up queued work, inspect `wb tree` and read the matching `.workbench/` card first.
+- **Tag & notify `@lead` explicitly**: Never guess past an architectural choice, invalidated assumption, or completion gate. Call `wb ping <id> --kind approval|question|blocker|review --msg "<concise summary>"` and stop so the Tech Lead can review and sign off on the board.
+- **Create subtickets for detours/options**: When a mid-flight gotcha or competing option emerges, create a linked child card (`wb explore <parent-id> "<title>" --kind gotcha|spike` or `wb new plan ...`) and ping `@lead` on the parent ticket.
 
 ### Autonomy Gate
 - **Default (`autonomy: gated`)**: Develop and confirm a clear `plan` before writing production code. Never hide architectural or design decisions inside autonomous runs.

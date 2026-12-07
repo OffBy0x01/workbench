@@ -27,7 +27,9 @@ from wb_core import (  # noqa: E402
     CARD_DIRS,
     TEMPLATE_DIR,
     TMUX_CONF,
+    append_thread_entry,
     breadcrumb_chain,
+    detect_default_agent,
     ensure_workbench,
     extract_section,
     find_card,
@@ -36,11 +38,13 @@ from wb_core import (  # noqa: E402
     get_main_repo_root,
     get_repo_root,
     load_all_cards,
+    load_config,
     next_epic_id,
     next_explore_id,
     next_fya_id,
     next_plan_id,
     parse_card,
+    ping_card,
     render_template,
     run_cmd,
     slugify,
@@ -68,18 +72,6 @@ def tmux_has_session(session: str) -> bool:
         return False
     res = run_cmd(["tmux", "has-session", "-t", session], check=False)
     return res.returncode == 0
-
-
-def detect_default_agent(explicit: str = "") -> str:
-    if explicit:
-        return explicit.strip()
-    env_agent = os.environ.get("WB_AGENT", "").strip()
-    if env_agent:
-        return env_agent
-    for candidate in ("agy", "claude"):
-        if shutil.which(candidate):
-            return candidate
-    return "agent"
 
 
 def detect_shell_name() -> str:
@@ -203,6 +195,26 @@ def cmd_new(args: argparse.Namespace) -> int:
         path.write_text(content, encoding="utf-8")
         if args.autonomy:
             update_frontmatter(path, {"autonomy": args.autonomy})
+        if os.environ.get("WB_DISPATCHED") == "1":
+            cfg = load_config(wb)
+            if cfg.get("auto_dispatch_subtickets"):
+                update_frontmatter(
+                    path,
+                    {
+                        "status": "active",
+                        "waiting_on": "agent",
+                        "assignee": detect_default_agent(config=cfg),
+                    },
+                )
+            else:
+                ping_card(
+                    wb,
+                    cid,
+                    kind="approval",
+                    message=f"Subticket created by agent ({args.title}) — approve or click Dispatch to start.",
+                    author="agent",
+                    notify=True,
+                )
 
     card = parse_card(path)
     all_cards = load_all_cards(wb)
@@ -274,6 +286,27 @@ def cmd_explore(args: argparse.Namespace) -> int:
         },
     )
     path.write_text(content, encoding="utf-8")
+
+    if os.environ.get("WB_DISPATCHED") == "1":
+        cfg = load_config(wb)
+        if cfg.get("auto_dispatch_subtickets"):
+            update_frontmatter(
+                path,
+                {
+                    "status": "active",
+                    "waiting_on": "agent",
+                    "assignee": detect_default_agent(config=cfg),
+                },
+            )
+        else:
+            ping_card(
+                wb,
+                cid,
+                kind="approval",
+                message=f"Child {args.kind} created by agent ({args.title}) — click Dispatch to run.",
+                author="agent",
+                notify=True,
+            )
 
     card = parse_card(path)
     all_cards = load_all_cards(wb)
@@ -637,10 +670,124 @@ def cmd_go(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ping(args: argparse.Namespace) -> int:
+    root = get_main_repo_root()
+    wb = ensure_workbench(root)
+    try:
+        card = ping_card(
+            wb,
+            args.card_id,
+            kind=args.kind,
+            message=args.msg,
+            author=args.author,
+            notify=not args.no_notify,
+        )
+    except (KeyError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    cid = card["meta"].get("id", card["stem"])
+    print(f"Pinged @lead on {cid} [{args.kind}]: {args.msg}")
+    return 0
+
+
+def cmd_comment(args: argparse.Namespace) -> int:
+    root = get_main_repo_root()
+    wb = ensure_workbench(root)
+    cards = load_all_cards(wb)
+    card = find_card(cards, args.card_id)
+    if not card:
+        print(f"Error: Card '{args.card_id}' not found.", file=sys.stderr)
+        return 1
+
+    cid = card["meta"].get("id", card["stem"])
+    append_thread_entry(card["path"], author=args.author, message=args.message, tag=args.tag)
+    if args.dispatch:
+        update_frontmatter(
+            card["path"],
+            {
+                "status": "active",
+                "waiting_on": "agent",
+                "ping_kind": "",
+                "ping_summary": "",
+            },
+        )
+    print(f"Added comment to {cid}.")
+    return 0
+
+
+def cmd_approve(args: argparse.Namespace) -> int:
+    root = get_main_repo_root()
+    wb = ensure_workbench(root)
+    cards = load_all_cards(wb)
+    card = find_card(cards, args.card_id)
+    if not card:
+        print(f"Error: Card '{args.card_id}' not found.", file=sys.stderr)
+        return 1
+
+    cid = card["meta"].get("id", card["stem"])
+    note = args.msg or "Approved. Proceed with implementation."
+    append_thread_entry(card["path"], author="lead", message=note, tag="approved")
+    updates = {
+        "plan_approved": "true",
+        "ping_kind": "",
+        "ping_summary": "",
+    }
+    if args.autonomy:
+        updates["autonomy"] = args.autonomy
+    if not args.no_dispatch:
+        updates["status"] = "active"
+        updates["waiting_on"] = "agent"
+    else:
+        updates["waiting_on"] = "none"
+    update_frontmatter(card["path"], updates)
+    print(f"Approved {cid}" + (" and queued for dispatch." if not args.no_dispatch else "."))
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    from wb_runner import TicketDispatcher
+
+    root = get_main_repo_root()
+    dispatcher = TicketDispatcher(root)
+    try:
+        res = dispatcher.dispatch(args.card_id, agent=args.agent or None, sync=args.sync)
+    except (KeyError, ValueError, RuntimeError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    if args.sync:
+        rc = int(res.get("returncode") or 0)
+        print(f"Finished {res['card_id']} ({res['agent']}, exit={rc}). Log: {res.get('log_path')}")
+        return rc
+    print(f"Dispatched {res['card_id']} ({res['agent']}).")
+    return 0
+
+
+def cmd_worker(args: argparse.Namespace) -> int:
+    from wb_runner import TicketDispatcher
+
+    root = get_main_repo_root()
+    dispatcher = TicketDispatcher(root)
+    print(f"Workbench headless worker watching '{root.name}' (poll every {args.interval}s). Press Ctrl+C to stop.")
+    dispatcher.start_watcher(interval=args.interval)
+    try:
+        while True:
+            import time
+
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        print("\nStopping worker...")
+        dispatcher.stop_watcher()
+    return 0
+
+
 def cmd_ui(args: argparse.Namespace) -> int:
     from wb_ui import serve_ui
 
-    return serve_ui(port=args.port, open_browser=not args.no_open)
+    return serve_ui(
+        port=args.port,
+        open_browser=not args.no_open,
+        enable_dispatcher=not args.no_worker,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -710,12 +857,46 @@ def build_parser() -> argparse.ArgumentParser:
     p_go.add_argument("--no-attach", action="store_true", help="Open/select window without attaching current terminal")
     p_go.set_defaults(func=cmd_go)
 
+    p_ping = sub.add_parser("ping", help="Tag @lead for approval, question, blocker, or review")
+    p_ping.add_argument("card_id")
+    p_ping.add_argument("--kind", choices=["approval", "question", "blocker", "review"], required=True)
+    p_ping.add_argument("--msg", required=True, help="Concise summary of what needs Tech Lead input")
+    p_ping.add_argument("--author", default="agent")
+    p_ping.add_argument("--no-notify", action="store_true")
+    p_ping.set_defaults(func=cmd_ping)
+
+    p_comment = sub.add_parser("comment", help="Append a timestamped comment to a card's Thread")
+    p_comment.add_argument("card_id")
+    p_comment.add_argument("message")
+    p_comment.add_argument("--author", default="lead")
+    p_comment.add_argument("--tag", default="")
+    p_comment.add_argument("--dispatch", action="store_true", help="Queue card for agent pickup after commenting")
+    p_comment.set_defaults(func=cmd_comment)
+
+    p_approve = sub.add_parser("approve", help="Approve a gated plan/ticket and queue it for agent execution")
+    p_approve.add_argument("card_id")
+    p_approve.add_argument("--msg", default="")
+    p_approve.add_argument("--autonomy", choices=["gated", "pattern-extension"])
+    p_approve.add_argument("--no-dispatch", action="store_true")
+    p_approve.set_defaults(func=cmd_approve)
+
+    p_run = sub.add_parser("run", help="Dispatch a stateless headless agent run for a ticket in an isolated worktree")
+    p_run.add_argument("card_id")
+    p_run.add_argument("--agent", choices=["agy", "claude"], default="")
+    p_run.add_argument("--sync", action="store_true", help="Wait for the headless run to complete")
+    p_run.set_defaults(func=cmd_run)
+
+    p_worker = sub.add_parser("worker", help="Run standalone background dispatcher for queued tickets")
+    p_worker.add_argument("--interval", type=float, default=2.0)
+    p_worker.set_defaults(func=cmd_worker)
+
     p_ui = sub.add_parser(
         "ui",
-        help="Launch the local Asana/Linear-style web board for this project's .workbench/",
+        help="Launch the local Tech Lead Console web board (with built-in headless dispatcher)",
     )
     p_ui.add_argument("--port", type=int, default=7742, help="Preferred localhost port (default: 7742)")
     p_ui.add_argument("--no-open", action="store_true", help="Do not auto-open the URL in a browser")
+    p_ui.add_argument("--no-worker", action="store_true", help="Disable the built-in background agent dispatcher")
     p_ui.set_defaults(func=cmd_ui)
 
     return p
