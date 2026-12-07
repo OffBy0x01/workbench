@@ -246,7 +246,7 @@ class WorkbenchTestCase(unittest.TestCase):
             sys.path.insert(0, str(KIT_ROOT / "lib"))
         import wb_ui
 
-        server, port = wb_ui.create_server(self.repo, port=0)
+        server, port, _service = wb_ui.create_server(self.repo, port=0)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         base = f"http://127.0.0.1:{port}"
@@ -350,6 +350,128 @@ class WorkbenchTestCase(unittest.TestCase):
                 self.assertEqual(code, 200)
                 self.assertEqual(closed["status"], "discarded")
                 self.assertFalse(Path(wt_exp["worktree"]).exists())
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_headless_tech_lead_orchestration(self) -> None:
+        if str(KIT_ROOT / "lib") not in sys.path:
+            sys.path.insert(0, str(KIT_ROOT / "lib"))
+        import wb_runner
+        import wb_ui
+
+        # 1. Verify Strategy runners produce exact agy & claude headless commands
+        agy_cmd = wb_runner.AgyRunner().build_command("do work", {"agy_mode": "auto"})
+        self.assertEqual(agy_cmd[:6], ["agy", "-p", "do work", "--output-format", "text", "--mode"])
+        claude_cmd = wb_runner.ClaudeRunner().build_command("do work", {"claude_permission_mode": "acceptEdits"})
+        self.assertEqual(claude_cmd[:6], ["claude", "-p", "do work", "--output-format", "text", "--permission-mode"])
+
+        # 2. Create deterministic mock headless runner script
+        fake_agent = self.base / "fake_agent.py"
+        fake_agent.write_text(
+            "\n".join(
+                [
+                    "import os, subprocess, sys",
+                    "from pathlib import Path",
+                    "prompt = sys.argv[-1]",
+                    "cid = os.environ['WB_CARD']",
+                    "assert os.environ.get('WB_DISPATCHED') == '1'",
+                    "assert Path('.workbench').is_symlink(), 'must run in isolated worktree'",
+                    "if 'PHASE: PLANNING ONLY' in prompt:",
+                    "    subprocess.run(['wb', 'explore', cid, 'Cookie gotcha', '--kind', 'gotcha'], check=True)",
+                    "    subprocess.run(['wb', 'ping', cid, '--kind', 'approval', '--msg', 'Plan ready: Strategy pattern', '--no-notify'], check=True)",
+                    "    print('PLANNING_TURN_DONE')",
+                    "elif 'PHASE: EXECUTION' in prompt:",
+                    "    print('EXECUTION_TURN_DONE')",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        server, port, _service = wb_ui.create_server(self.repo, port=0, start_dispatcher=False)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{port}"
+
+        def req(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+            data = json.dumps(body).encode("utf-8") if body is not None else None
+            r = urllib.request.Request(
+                base + path,
+                data=data,
+                method=method,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(r) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+
+        env_overrides = {
+            "WB_WORKTREE_ROOT": str(self.wt_root),
+            "WB_CUSTOM_RUNNER": f"{sys.executable} {fake_agent}",
+            "WB_NOTIFICATIONS": "ui",  # suppress real OS popups during test
+            "TMUX": "",
+        }
+        try:
+            with mock.patch.dict(os.environ, env_overrides):
+                req("POST", "/api/cards", {"type": "epic", "title": "Auth Overhaul"})
+                code, plan = req("POST", "/api/cards", {"type": "plan", "title": "Token Refresh", "epic": "E01"})
+                self.assertEqual(code, 201)
+
+                # Turn 1 (Planning phase): runs in isolated worktree, creates subticket, pings @lead
+                code, run_res = req("POST", "/api/cards/E01-T1/dispatch", {"agent": "agy", "sync": True})
+                self.assertEqual(code, 200)
+                self.assertEqual(run_res["returncode"], 0)
+
+                code, state = req("GET", "/api/state")
+                self.assertEqual(code, 200)
+                # Both parent (pinged for approval) and child subticket (default auto_dispatch=False) wait on lead
+                self.assertEqual(state["needs_you_count"], 2)
+                plan_after = next(c for c in state["cards"] if c["id"] == "E01-T1")
+                self.assertEqual(plan_after["waiting_on"], "lead")
+                self.assertEqual(plan_after["ping_kind"], "approval")
+                self.assertTrue(Path(plan_after["worktree"]).is_dir())
+                self.assertNotEqual(Path(plan_after["worktree"]).resolve(), self.repo.resolve())
+                self.assertTrue(any("Strategy pattern" in t["message"] for t in plan_after["thread"]))
+
+                sub = next(c for c in state["cards"] if c["id"] == "E01-T1-X1")
+                self.assertEqual(sub["waiting_on"], "lead")
+                self.assertEqual(sub["status"], "needs_input")
+
+                # Logs endpoint captures planning turn output
+                code, logs = req("GET", "/api/cards/E01-T1/logs")
+                self.assertEqual(code, 200)
+                self.assertIn("PLANNING_TURN_DONE", logs["content"])
+
+                # Turn 2: Tech Lead approves -> triggers EXECUTION phase cleanly
+                code, approved = req(
+                    "POST",
+                    "/api/cards/E01-T1/approve",
+                    {"message": "Looks great, ship it", "dispatch": True, "sync": True},
+                )
+                self.assertEqual(code, 200)
+                self.assertTrue(approved["plan_approved"])
+                # Safety-net fallback automatically tags @lead for review even when agent exits without wb ping
+                self.assertEqual(approved["waiting_on"], "lead")
+                self.assertEqual(approved["ping_kind"], "review")
+
+                code, logs2 = req("GET", "/api/cards/E01-T1/logs")
+                self.assertIn("EXECUTION_TURN_DONE", logs2["content"])
+
+                # Config update: enable auto_dispatch_subtickets and verify child subticket queues for agent
+                code, cfg = req("PATCH", "/api/config", {"auto_dispatch_subtickets": True, "notifications": "ui"})
+                self.assertEqual(code, 200)
+                self.assertTrue(cfg["auto_dispatch_subtickets"])
+
+                res = run(
+                    [sys.executable, str(WB_BIN), "explore", "E01-T1", "Auto Subticket", "--kind", "spike", "--no-tmux"],
+                    self.repo,
+                    env={**self.env, "WB_DISPATCHED": "1"},
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                code, state2 = req("GET", "/api/state")
+                sub2 = next(c for c in state2["cards"] if c["id"] == "E01-T1-X2")
+                self.assertEqual(sub2["waiting_on"], "agent")
+                self.assertEqual(sub2["status"], "active")
         finally:
             server.shutdown()
             server.server_close()

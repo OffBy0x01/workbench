@@ -4,8 +4,9 @@
 
 A single-source, platform-agnostic agentic development kit built to work identically across **Antigravity (`agy`, personal/Linux)** and **Claude Code (`claude-code`, work/macOS)**—combining:
 
-- **Per-project `.workbench/` local board** (globally gitignored) for Epics, Plans, unified Explorations (`gotcha` + `spike`), Assumptions, and `fya` inbox capture—with a built-in zero-dependency **Asana/Linear-style web UI (`wb ui`)**.
-- **Persistent `tmux` sessions under VS Code / iTerm** (1 session per repo, 1 window per card, live top pane breadcrumb banner) so managed VS Code force-restarts never kill active agent runs.
+- **Stateless issue-driven Tech Lead console (`wb ui`):** Assign tickets to `agy` or `claude` and let the built-in background dispatcher run fresh headless turns (`agy -p` / `claude -p`) inside isolated per-ticket git worktrees—no long-lived chats or terminal babysitting. Agents update tickets, spawn child subtickets, and notify you (`@lead`) for approvals, questions, or review sign-off.
+- **Per-project `.workbench/` local board** (globally gitignored) for Epics, Plans, unified Explorations (`gotcha` + `spike`), Assumptions, ticket `## Thread` logs, and `fya` inbox capture.
+- **Optional persistent `tmux` sessions (`wb attach`):** Still available whenever you want a restart-proof interactive shell/agent tab in VS Code or iTerm.
 - **Non-destructive git worktrees** with automatic `.workbench/` symlinking back to the main repo.
 - **Shared `AGENTS.md` + `SKILL.md` skills** encoding Two-Hat refactoring, plan-aware architecture pattern checks, explicit autonomy gating, strict short-summary conventional commits, and concise `docs/adrs/`.
 
@@ -62,8 +63,13 @@ wb explore E01-T1 "Option A strategy" --kind spike --worktree  # Isolated worktr
 wb fya "Tighten strict-null lint rule" --epic E01          # Instant non-blocking capture
 wb tree                                                    # Live hierarchy + assumption counters
 wb context                                                 # Print active breadcrumb for current branch/worktree
-wb go E01-T1-X2                                            # Jump to (or open) card's tmux window
-wb ui [--port 7742] [--no-open]                            # Launch local Asana/Linear-style web board
+wb go E01-T1-X2                                            # Optional: open card's interactive tmux tab
+wb ping E01-T1 --kind approval --msg "Ready for sign-off"  # Tag @lead & send OS notification
+wb approve E01-T1 --msg "Proceed with Strategy pattern"    # Approve gated plan & queue headless execution
+wb comment E01-T1 "Check edge case X" --dispatch           # Reply on ticket thread & wake agent
+wb run E01-T1 [--agent agy|claude] [--sync]                # Run a single stateless headless turn in a worktree
+wb worker [--interval 2]                                   # Run standalone headless background dispatcher
+wb ui [--port 7742] [--no-open] [--no-worker]              # Launch Tech Lead Console + background dispatcher
 wb close E01-T1-X2 --discard                               # Close card & remove its worktree cleanly
 ```
 
@@ -80,7 +86,11 @@ wb close E01-T1-X2 --discard                               # Close card & remove
 
 ## Configuration Environment Variables
 
-- `WB_AGENT` — Default agent tab/CLI for `wb attach` (`agy` or `claude`; auto-detected from `PATH` if unset).
-- `WB_WORKTREE_ROOT` — Base directory for `wb explore --worktree` (default: `~/.worktrees`).
+- `WB_AGENT` — Default headless agent (`agy` or `claude`; auto-detected from `PATH` if unset).
+- `WB_AUTO_DISPATCH_SUBTICKETS` — `1` to auto-dispatch child subtickets created by agents (default: `0`, queue for Tech Lead approval).
+- `WB_NOTIFICATIONS` — Notification channel: `os` (default, desktop notification + UI badge), `ui`, or `none`.
+- `WB_MAX_CONCURRENCY` — Max parallel headless ticket runs (default: `2`).
+- `WB_AGY_MODE` / `WB_CLAUDE_PERMISSION_MODE` — Override headless execution modes (defaults: `auto` / `acceptEdits`).
+- `WB_WORKTREE_ROOT` — Base directory for isolated ticket worktrees (default: `~/.worktrees`).
 - `WB_CARD` — Override active card ID detection for `wb context` / `SessionStart` hook.
 - `WB_ALLOW_COMMIT_BODY=1` — Temporarily allow multi-line commit messages in `hooks/commit-msg`.

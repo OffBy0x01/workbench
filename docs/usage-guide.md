@@ -34,15 +34,16 @@ wb init
 ```
 Creates the globally gitignored `.workbench/` directory (`epics/`, `plans/`, `explore/`, `fya/`).
 
-### Daily launch (2 shortcuts in VS Code)
-1. **Bottom terminal (`tmux`):** Run task **Workbench: Attach (tmux)** (or type `wb attach` in VS Code's terminal).
-   - First run bootstraps two clickable tabs in the bottom bar:
-     - `1:agy` (or `1:claude` on macOS, auto-detected from `WB_AGENT` / `PATH`) — your active agent session.
-     - `2:zsh` (or `2:bash`) — a dedicated shell tab one click away for `git`, tests, or `wb` commands.
-   - The **top line of every pane** displays your live breadcrumb (`Epic > Plan > Explore | branch | open assumptions`).
-   - **If managed VS Code force-restarts:** Your agents keep running untouched in `tmux`. Reopen VS Code and run `wb attach`—every tab and scrollback returns immediately.
-2. **Board tab (`wb ui`):** Run task **Workbench: Start Board (wb ui)**, then open Command Palette → **Simple Browser: Show** → `http://127.0.0.1:7742`.
-   - Dock that tab alongside your code. It auto-refreshes every 2 seconds whenever `agy` or `claude-code` updates a `.workbench/` file.
+### Daily launch inside VS Code (Tech Lead Mode — Zero Long-Lived Chats)
+1. **Start the Tech Lead Console (`wb ui`):** Run VS Code task **Workbench: Start Board (wb ui)** (or `wb ui` in a terminal), then open **Simple Browser: Show** → `http://127.0.0.1:7742` and dock it as a VS Code editor tab.
+   - `wb ui` includes a built-in **stateless headless dispatcher** (pauseable from the top bar) that automatically runs assigned tickets using `agy -p` or `claude -p` inside isolated per-ticket git worktrees.
+   - Configure **Default Agent (`agy` / `claude`)**, **Auto-dispatch subtickets** (default: off — queue for your approval), **Notifications** (default: OS desktop + UI badge), and **Max Concurrency** via **⚙ Settings** (saved in `.workbench/config.json`).
+2. **Work like a Tech Lead from the Board:**
+   - Click **`+ New`** to create a ticket (or promote an FYA), choose `Assignee` (`agy` / `claude`), and check **Dispatch immediately**.
+   - Gated plans automatically run in **Planning Phase** first (no production code edits), fill in the Architecture Check + Assumptions + Two-Hat steps, and ping `@lead` (`Needs You` inbox + OS desktop notification).
+   - Open **`Needs You`**, inspect the ticket & thread, and click **✓ Approve & Dispatch** (or type a steering reply and click **Reply & Dispatch**). The agent launches a fresh, stateless headless turn in the ticket's isolated worktree, executes, and pings `@lead` again when ready for review or if a gotcha arises.
+   - Click **Run Log** inside any ticket drawer to inspect live output without opening a terminal.
+3. **Optional interactive terminal (`wb attach`):** Whenever you *do* want a restart-proof interactive `tmux` terminal (`1:agy | 2:zsh`), run task **Workbench: Attach (tmux)**.
 
 ---
 
