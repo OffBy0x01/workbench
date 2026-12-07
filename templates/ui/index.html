@@ -36,9 +36,7 @@
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; }
 
-  button, input, select, textarea {
-    font-family: inherit; font-size: 13px; color: var(--text);
-  }
+  button, input, select, textarea { font-family: inherit; font-size: 13px; color: var(--text); }
   button {
     cursor: pointer; border: 1px solid var(--border); background: var(--bg-elev);
     border-radius: 6px; padding: 6px 11px; transition: background .12s, border-color .12s;
@@ -46,24 +44,24 @@
   button:hover { background: var(--bg-hover); border-color: var(--border-strong); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
   button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.success { background: var(--green-soft); border-color: rgba(52, 211, 153, 0.45); color: var(--green); font-weight: 500; }
+  button.success:hover { background: rgba(52, 211, 153, 0.24); }
   button.ghost { background: transparent; border-color: transparent; color: var(--text-muted); }
   button.ghost:hover { background: var(--bg-hover); color: var(--text); }
   button.danger { color: var(--red); border-color: rgba(248, 113, 113, 0.35); background: var(--red-soft); }
   button.sm { padding: 3px 8px; font-size: 12px; }
 
   input, select, textarea {
-    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
-    padding: 6px 9px; outline: none;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; outline: none;
   }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
-  /* Layout */
   .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   .topbar {
-    display: flex; align-items: center; gap: 12px; padding: 10px 18px;
+    display: flex; align-items: center; gap: 10px; padding: 9px 16px;
     background: var(--bg-elev); border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
   .brand-dot {
     width: 9px; height: 9px; border-radius: 50%; background: var(--green);
     box-shadow: 0 0 8px rgba(52, 211, 153, 0.6); transition: transform .2s;
@@ -72,38 +70,60 @@
   .branch-pill {
     font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted);
     background: var(--bg); border: 1px solid var(--border); border-radius: 999px;
-    padding: 2px 9px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 2px 9px; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .quick-fya { flex: 1; max-width: 420px; display: flex; gap: 6px; margin-left: auto; }
+  .dispatcher-pill {
+    font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border);
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; background: var(--bg);
+  }
+  .dispatcher-pill.on { border-color: rgba(52,211,153,0.4); color: var(--green); }
+  .dispatcher-pill.paused { border-color: rgba(251,191,36,0.4); color: var(--amber); }
+
+  .quick-fya { flex: 1; max-width: 380px; display: flex; gap: 6px; margin-left: auto; }
   .quick-fya input { width: 100%; background: var(--bg); }
 
   .subbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 8px 18px; background: var(--bg); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border);
     flex-shrink: 0; flex-wrap: wrap;
   }
-  .tabs { display: flex; gap: 4px; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
   .tab {
     background: transparent; border: 1px solid transparent; color: var(--text-muted);
-    padding: 5px 11px; border-radius: 6px; font-weight: 500; display: flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 6px; font-weight: 500; display: flex; align-items: center; gap: 6px;
   }
   .tab:hover { color: var(--text); background: var(--bg-elev); }
   .tab.active { color: var(--text); background: var(--bg-elev); border-color: var(--border); }
-  .tab .count {
-    font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--bg-hover); color: var(--text-muted);
-  }
+  .tab .count { font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--bg-hover); color: var(--text-muted); }
   .tab .count.warn { background: var(--amber-soft); color: var(--amber); }
   .tab .count.err { background: var(--red-soft); color: var(--red); }
 
-  .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .filters input[type="search"] { width: 185px; padding: 5px 9px; }
+  .filters { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .filters input[type="search"] { width: 170px; padding: 5px 9px; }
   .filters select { padding: 5px 8px; }
   .check-inline { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); cursor: pointer; }
 
-  .main { flex: 1; overflow: auto; padding: 16px 18px; }
+  .main { flex: 1; overflow: auto; padding: 15px 16px; }
 
-  /* Kanban Board */
-  .board { display: grid; grid-template-columns: repeat(5, minmax(255px, 1fr)); gap: 14px; height: 100%; align-items: start; }
+  /* Needs You Inbox (Tech Lead Queue) */
+  .inbox-wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .inbox-card {
+    background: var(--bg-elev); border: 1px solid var(--border); border-left: 3px solid var(--amber);
+    border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .inbox-card.kind-blocker { border-left-color: var(--red); }
+  .inbox-card.kind-approval { border-left-color: var(--accent); }
+  .inbox-card.kind-review { border-left-color: var(--green); }
+  .inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .inbox-msg {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 9px 12px;
+    color: var(--text); font-size: 13px;
+  }
+  .inbox-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .inbox-actions input { flex: 1; min-width: 220px; }
+
+  /* Board */
+  .board { display: grid; gap: 12px; height: 100%; align-items: start; }
   .col {
     background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
     display: flex; flex-direction: column; max-height: 100%; min-height: 220px;
@@ -112,28 +132,31 @@
   .col.drag-over { border-color: var(--accent); background: rgba(99, 102, 241, 0.06); }
   .col-head {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 12.5px;
+    padding: 9px 11px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 12.5px;
   }
   .col-title { display: flex; align-items: center; gap: 7px; }
   .status-dot { width: 8px; height: 8px; border-radius: 50%; }
   .st-inbox { background: var(--purple); }
   .st-planned { background: var(--sky); }
   .st-active { background: var(--accent); }
+  .st-needs_input { background: var(--amber); }
   .st-blocked { background: var(--red); }
   .st-done { background: var(--green); }
   .st-discarded { background: var(--text-dim); }
-  .col-body { padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .col-body { padding: 9px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 
   .card {
     background: var(--bg-card); border: 1px solid var(--border); border-radius: 7px;
-    padding: 10px 11px; cursor: pointer; transition: border-color .12s, transform .1s, background .12s;
+    padding: 9px 10px; cursor: pointer; transition: border-color .12s, background .12s;
   }
   .card:hover { border-color: var(--border-strong); background: var(--bg-hover); }
   .card.dragging { opacity: 0.45; }
-  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+  .card.running-card { border-color: rgba(99, 102, 241, 0.65); box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2); }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 5px; }
   .card-id { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); font-weight: 600; }
-  .card-title { font-weight: 500; color: var(--text); margin-bottom: 6px; word-break: break-word; }
-  .card-parent { font-size: 11.5px; color: var(--text-dim); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-title { font-weight: 500; color: var(--text); margin-bottom: 5px; word-break: break-word; }
+  .card-parent { font-size: 11.5px; color: var(--text-dim); margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-ping { font-size: 11.5px; color: var(--amber); margin-bottom: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 
   .pill {
@@ -151,14 +174,15 @@
   .pill-err { background: var(--red-soft); color: var(--red); }
   .pill-ok { background: var(--green-soft); color: var(--green); }
   .pill-wt { background: rgba(56, 189, 248, 0.12); color: var(--sky); font-family: var(--font-mono); }
+  .pill-running { background: var(--accent-soft); color: #c7d2fe; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
 
-  /* Hierarchy Tree (Asana/Jira list view) */
+  /* Hierarchy */
   .tree-wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
   .tree-group { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .tree-row {
     display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: center;
-    padding: 9px 14px; border-top: 1px solid var(--border); cursor: pointer;
-    transition: background .1s;
+    padding: 9px 14px; border-top: 1px solid var(--border); cursor: pointer; transition: background .1s;
   }
   .tree-row:first-child { border-top: none; }
   .tree-row:hover { background: var(--bg-hover); }
@@ -174,7 +198,7 @@
   .tree-actions { display: flex; align-items: center; gap: 6px; }
   .status-select { padding: 2px 6px; font-size: 11.5px; background: var(--bg-card); }
 
-  /* Assumptions Ledger & ADRs */
+  /* Tables & ADRs */
   .panel { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; max-width: 1220px; margin: 0 auto; }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -190,34 +214,44 @@
   .adr-item:hover, .adr-item.active { background: var(--bg-hover); }
   .adr-view { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 22px; overflow-y: auto; }
 
-  /* Slide-over Drawer */
+  /* Drawer */
   .drawer-backdrop {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 40;
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.52); z-index: 40;
     display: none; justify-content: flex-end;
   }
   .drawer-backdrop.open { display: flex; }
   .drawer {
-    width: min(680px, 95vw); height: 100%; background: var(--bg-elev);
+    width: min(740px, 96vw); height: 100%; background: var(--bg-elev);
     border-left: 1px solid var(--border); display: flex; flex-direction: column;
     box-shadow: -12px 0 36px rgba(0,0,0,0.45);
   }
-  .drawer-head {
-    padding: 14px 18px; border-bottom: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 8px;
-  }
+  .drawer-head { padding: 13px 18px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; }
   .breadcrumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
   .drawer-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .drawer-title { font-size: 16px; font-weight: 600; margin: 0; }
   .drawer-meta {
     display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-    padding: 10px 18px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.14);
+    padding: 9px 18px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.14);
   }
   .meta-group { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); }
-  .drawer-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
-  .drawer-section {
-    background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 11px 13px;
+  .drawer-body { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .drawer-section { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 11px 13px; }
+  .drawer-section h4 { margin: 0 0 8px 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .lead-bar {
+    background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.35);
+    border-radius: 7px; padding: 11px 13px; display: flex; flex-direction: column; gap: 8px;
   }
-  .drawer-section h4 { margin: 0 0 8px 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .thread-list { display: flex; flex-direction: column; gap: 7px; max-height: 220px; overflow-y: auto; margin-bottom: 8px; }
+  .thread-item { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 12.5px; }
+  .thread-item.author-lead { border-left: 2px solid var(--accent); }
+  .thread-item.author-agent { border-left: 2px solid var(--amber); }
+  .thread-meta { font-size: 11px; color: var(--text-dim); margin-bottom: 3px; display: flex; gap: 7px; align-items: center; }
+
+  .log-box {
+    background: #090b10; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap;
+    max-height: 360px; overflow: auto; color: #cbd5e1;
+  }
   .md-preview h1, .md-preview h2, .md-preview h3 { margin: 12px 0 6px; font-weight: 600; }
   .md-preview h1 { font-size: 17px; }
   .md-preview h2 { font-size: 14px; color: #c7d2fe; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
@@ -227,16 +261,16 @@
   .md-preview code { font-family: var(--font-mono); font-size: 12px; background: var(--bg-card); padding: 1px 5px; border-radius: 4px; }
   .md-preview pre { background: var(--bg-card); padding: 10px; border-radius: 6px; overflow-x: auto; border: 1px solid var(--border); }
   .md-preview pre code { background: none; padding: 0; }
-  .md-editor { width: 100%; min-height: 320px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
+  .md-editor { width: 100%; min-height: 290px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
 
-  /* Modal */
+  /* Modals */
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 60;
     display: none; align-items: center; justify-content: center;
   }
   .modal-backdrop.open { display: flex; }
   .modal {
-    width: min(460px, 92vw); background: var(--bg-elev); border: 1px solid var(--border-strong);
+    width: min(470px, 92vw); background: var(--bg-elev); border: 1px solid var(--border-strong);
     border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
     box-shadow: 0 20px 50px rgba(0,0,0,0.5);
   }
@@ -263,14 +297,19 @@
       <span id="repoName">Workbench</span>
       <span id="branchPill" class="branch-pill"></span>
     </div>
+    <button id="dispatcherBtn" class="dispatcher-pill on" title="Click to pause or resume headless auto-dispatcher">
+      <span id="dispatcherLabel">Dispatcher: ON</span>
+    </button>
     <form id="quickFyaForm" class="quick-fya" autocomplete="off">
       <input id="quickFyaInput" type="text" placeholder="+ Quick FYA capture (press Enter)..." />
     </form>
+    <button id="settingsBtn" title="Workbench orchestration settings">⚙ Settings</button>
     <button id="newCardBtn" class="primary">+ New</button>
   </header>
 
   <nav class="subbar">
     <div class="tabs">
+      <button class="tab" data-view="inbox">Needs You <span id="cntInbox" class="count">0</span></button>
       <button class="tab active" data-view="board">Board <span id="cntBoard" class="count">0</span></button>
       <button class="tab" data-view="hierarchy">Hierarchy <span id="cntHier" class="count">0</span></button>
       <button class="tab" data-view="assumptions">Assumptions <span id="cntAssump" class="count">0</span></button>
@@ -295,9 +334,9 @@
   <main id="main" class="main"></main>
 </div>
 
-<!-- Slide-over Card Drawer -->
+<!-- Slide-over Ticket Drawer -->
 <div id="drawerBackdrop" class="drawer-backdrop">
-  <aside class="drawer" role="dialog" aria-label="Card details">
+  <aside class="drawer" role="dialog" aria-label="Ticket details">
     <div class="drawer-head">
       <div id="drawerBreadcrumbs" class="breadcrumbs"></div>
       <div class="drawer-title-row">
@@ -316,12 +355,12 @@
 <!-- New Card Modal -->
 <div id="modalBackdrop" class="modal-backdrop">
   <form id="newCardForm" class="modal">
-    <h3 id="modalHeading">New Card</h3>
+    <h3 id="modalHeading">New Ticket</h3>
     <div class="field">
       <label>Type</label>
       <select id="fType">
         <option value="epic">Epic (high-level goal)</option>
-        <option value="plan">Plan (implementation plan for topic)</option>
+        <option value="plan">Plan (implementation ticket)</option>
         <option value="explore">Explore (gotcha or option spike)</option>
         <option value="fya">FYA (quick side idea)</option>
       </select>
@@ -335,7 +374,7 @@
       <select id="fEpic"><option value="">(None / standalone)</option></select>
     </div>
     <div id="fParentRow" class="field" style="display:none;">
-      <label>Parent Card</label>
+      <label>Parent Ticket</label>
       <select id="fParent"></select>
     </div>
     <div id="fKindRow" class="field" style="display:none;">
@@ -345,34 +384,77 @@
         <option value="spike">Spike (option comparison)</option>
       </select>
     </div>
-    <div id="fExploreRuntimeRow" class="field" style="display:none;gap:8px;">
-      <label class="check-inline" style="color:var(--text);">
-        <input id="fWorktree" type="checkbox" /> Isolate in git worktree (shares .workbench/)
-      </label>
-      <div class="field">
-        <label>Open tmux tab inside VS Code terminal</label>
-        <select id="fLaunchTmux">
-          <option value="">Don't open tmux tab</option>
-          <option value="shell">Open tmux shell tab</option>
-          <option value="agy">Open tmux tab &amp; launch agy</option>
-          <option value="claude">Open tmux tab &amp; launch claude</option>
-        </select>
-      </div>
-    </div>
     <div id="fAutonomyRow" class="field" style="display:none;">
       <label>Autonomy Mode</label>
       <select id="fAutonomy">
-        <option value="gated">gated (review plan before code)</option>
-        <option value="pattern-extension">pattern-extension (safe autonomous run)</option>
+        <option value="gated">gated (agent drafts plan &amp; pings @lead for approval)</option>
+        <option value="pattern-extension">pattern-extension (agent executes end-to-end)</option>
       </select>
     </div>
     <div id="fNoteRow" class="field" style="display:none;">
       <label>Quick Note (optional)</label>
       <textarea id="fNote" rows="3" placeholder="Context or file pointer..."></textarea>
     </div>
+    <div class="field">
+      <label>Assignee &amp; Headless Dispatch</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select id="fAssignee" style="flex:1;">
+          <option value="">Default agent (auto)</option>
+          <option value="agy">agy</option>
+          <option value="claude">claude</option>
+          <option value="lead">lead (manual)</option>
+        </select>
+        <label class="check-inline" style="color:var(--text);">
+          <input id="fDispatchNow" type="checkbox" /> Dispatch immediately
+        </label>
+      </div>
+    </div>
     <div class="modal-actions">
       <button type="button" id="cancelModalBtn">Cancel</button>
-      <button type="submit" class="primary">Create Card</button>
+      <button type="submit" class="primary">Create Ticket</button>
+    </div>
+  </form>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsBackdrop" class="modal-backdrop">
+  <form id="settingsForm" class="modal">
+    <h3>Workbench Orchestration Settings</h3>
+    <div class="field">
+      <label>Default Headless Agent</label>
+      <select id="sAgent">
+        <option value="">Auto-detect from PATH (agy / claude)</option>
+        <option value="agy">agy</option>
+        <option value="claude">claude</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Notifications</label>
+      <select id="sNotif">
+        <option value="os">OS Desktop Notification + UI Badge (default)</option>
+        <option value="ui">UI Badge only (no OS popups)</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Max Concurrent Headless Runs (always isolated worktrees)</label>
+      <input id="sConcurrency" type="number" min="1" max="8" value="2" />
+    </div>
+    <div class="field">
+      <label class="check-inline" style="color:var(--text);">
+        <input id="sAutoSub" type="checkbox" /> Auto-dispatch child subtickets created by agents (default: off — queue for Lead approval)
+      </label>
+    </div>
+    <div class="field">
+      <label>agy --mode / claude --permission-mode</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input id="sAgyMode" type="text" placeholder="auto" />
+        <input id="sClaudeMode" type="text" placeholder="acceptEdits" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" id="cancelSettingsBtn">Cancel</button>
+      <button type="submit" class="primary">Save Settings</button>
     </div>
   </form>
 </div>
@@ -384,15 +466,21 @@ const COLUMNS = [
   { key: 'inbox', label: 'Inbox / FYA' },
   { key: 'planned', label: 'Planned' },
   { key: 'active', label: 'Active' },
+  { key: 'needs_input', label: 'Needs You' },
   { key: 'blocked', label: 'Blocked' },
   { key: 'done', label: 'Done' },
 ];
-const STATUSES = ['inbox', 'planned', 'active', 'blocked', 'done', 'discarded'];
+const STATUSES = ['inbox', 'planned', 'active', 'needs_input', 'blocked', 'done', 'discarded'];
 
-let state = { repo_name: 'Workbench', branch: '', mtime_token: '', cards: [], adrs: [] };
+let state = {
+  repo_name: 'Workbench', branch: '', mtime_token: '', needs_you_count: 0,
+  config: {}, dispatcher: { running: [], running_count: 0, max_concurrency: 2, paused: false },
+  cards: [], adrs: [],
+};
 let activeView = 'board';
 let selectedCardId = null;
 let editingMarkdown = false;
+let drawerSubTab = 'card'; // card | logs
 let selectedAdrName = null;
 let collapsedNodes = new Set();
 let assumptionFilter = 'all';
@@ -408,14 +496,11 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...opts,
-  });
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
@@ -424,7 +509,8 @@ async function api(url, opts = {}) {
 async function refreshState(force = false) {
   try {
     const next = await api('/api/state');
-    const changed = force || next.mtime_token !== state.mtime_token || next.branch !== state.branch;
+    const dispChanged = JSON.stringify(next.dispatcher) !== JSON.stringify(state.dispatcher);
+    const changed = force || dispChanged || next.mtime_token !== state.mtime_token || next.branch !== state.branch;
     state = next;
     if (changed) {
       $('syncDot').classList.add('pulse');
@@ -434,6 +520,8 @@ async function refreshState(force = false) {
       if (selectedCardId && !editingMarkdown) {
         renderDrawer();
       }
+    } else if (selectedCardId && drawerSubTab === 'logs' && state.dispatcher.running.includes(selectedCardId)) {
+      loadLogsIntoDrawer(selectedCardId);
     }
   } catch (err) {
     console.error(err);
@@ -450,32 +538,45 @@ function filteredCards() {
     if (epic && c.epic !== epic && c.id !== epic) return false;
     if (type && c.type !== type) return false;
     if (q) {
-      const hay = `${c.id} ${c.title} ${c.branch} ${c.why} ${c.goal}`.toLowerCase();
+      const hay = `${c.id} ${c.title} ${c.branch} ${c.why} ${c.goal} ${c.ping_summary}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 }
 
+function isRunning(c) {
+  return c.agent_state === 'running' || (state.dispatcher.running || []).includes(c.id);
+}
+
 function renderHeader() {
-  document.title = `${state.repo_name} — Workbench`;
+  const ny = state.needs_you_count || 0;
+  document.title = `${ny ? `(${ny}) ` : ''}${state.repo_name} — Workbench`;
   $('repoName').textContent = state.repo_name;
   $('branchPill').textContent = state.branch || 'detached';
+
+  const d = state.dispatcher || {};
+  const dBtn = $('dispatcherBtn');
+  dBtn.className = 'dispatcher-pill ' + (d.paused ? 'paused' : 'on');
+  $('dispatcherLabel').textContent = d.paused
+    ? 'Dispatcher: PAUSED'
+    : `Dispatcher: ON (${d.running_count || 0}/${d.max_concurrency || 2})`;
 
   const curEpic = $('epicFilter').value;
   const epics = state.cards.filter((c) => c.type === 'epic');
   $('epicFilter').innerHTML = '<option value="">All Epics</option>' +
     epics.map((e) => `<option value="${esc(e.id)}"${e.id === curEpic ? ' selected' : ''}>${esc(e.id)}: ${esc(e.title)}</option>`).join('');
 
+  const ci = $('cntInbox');
+  ci.textContent = ny;
+  ci.className = 'count' + (ny ? ' err' : '');
+
   const activeCards = state.cards.filter((c) => c.status !== 'discarded');
   $('cntBoard').textContent = activeCards.length;
   $('cntHier').textContent = activeCards.filter((c) => c.type !== 'fya').length;
 
   let unv = 0, inv = 0;
-  for (const c of activeCards) {
-    unv += c.unverified_assumptions;
-    inv += c.invalidated_assumptions;
-  }
+  for (const c of activeCards) { unv += c.unverified_assumptions; inv += c.invalidated_assumptions; }
   const ca = $('cntAssump');
   ca.textContent = inv ? `${inv}! / ${unv}?` : `${unv}`;
   ca.className = 'count' + (inv ? ' err' : unv ? ' warn' : '');
@@ -490,6 +591,13 @@ function typeBadge(c) {
   return `<span class="pill pill-${esc(c.type)}">${esc(c.type)}</span>`;
 }
 
+function pingBadge(c) {
+  const k = c.ping_kind || (c.waiting_on === 'lead' ? 'review' : '');
+  if (!k) return '';
+  const cls = k === 'blocker' ? 'pill-err' : k === 'approval' ? 'pill-spike' : k === 'review' ? 'pill-ok' : 'pill-warn';
+  return `<span class="pill ${cls}">@lead: ${esc(k)}</span>`;
+}
+
 function assumptionBadge(c) {
   if (c.invalidated_assumptions) return `<span class="pill pill-err">${c.invalidated_assumptions} invalidated</span>`;
   if (c.unverified_assumptions) return `<span class="pill pill-warn">${c.unverified_assumptions} unverified</span>`;
@@ -498,10 +606,99 @@ function assumptionBadge(c) {
 }
 
 function renderMain() {
-  if (activeView === 'board') renderBoard();
+  if (activeView === 'inbox') renderInbox();
+  else if (activeView === 'board') renderBoard();
   else if (activeView === 'hierarchy') renderHierarchy();
   else if (activeView === 'assumptions') renderAssumptions();
   else if (activeView === 'adrs') renderAdrs();
+}
+
+/* ---------- 0. Needs You (Tech Lead Inbox) ---------- */
+function renderInbox() {
+  const items = filteredCards().filter(
+    (c) => c.status !== 'done' && c.status !== 'discarded' && (c.waiting_on === 'lead' || c.status === 'needs_input')
+  );
+  if (!items.length) {
+    $('main').innerHTML = `<div class="empty">All clear! No tickets are waiting on <strong>@lead</strong> right now.</div>`;
+    return;
+  }
+
+  $('main').innerHTML = `<div class="inbox-wrap">` + items.map((c) => {
+    const latest = c.thread.length ? c.thread[c.thread.length - 1] : null;
+    const msg = c.ping_summary || (latest ? latest.message : 'Waiting for Tech Lead input.');
+    const kind = c.ping_kind || 'review';
+    return `
+      <div class="inbox-card kind-${esc(kind)}" data-inbox-id="${esc(c.id)}">
+        <div class="inbox-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <a class="link-id" data-open="${esc(c.id)}">${esc(c.id)}</a>
+            ${typeBadge(c)}
+            ${pingBadge(c)}
+            <strong>${esc(c.title)}</strong>
+          </div>
+          <div class="badges">
+            ${c.assignee ? `<span class="pill pill-gated">@${esc(c.assignee)}</span>` : ''}
+            ${c.branch ? `<span class="pill pill-wt">${esc(c.branch)}</span>` : ''}
+            ${assumptionBadge(c)}
+            <button class="sm" data-open="${esc(c.id)}">Inspect Ticket</button>
+          </div>
+        </div>
+        <div class="inbox-msg">${esc(msg)}</div>
+        <div class="inbox-actions">
+          <button class="success sm" data-approve="${esc(c.id)}">✓ Approve &amp; Dispatch</button>
+          <input type="text" placeholder="Reply / steering note for agent..." data-reply-input="${esc(c.id)}" />
+          <button class="primary sm" data-reply-send="${esc(c.id)}">Reply &amp; Dispatch</button>
+          <button class="sm" data-close-done="${esc(c.id)}">Sign Off (Done)</button>
+        </div>
+      </div>`;
+  }).join('') + `</div>`;
+
+  $('main').querySelectorAll('[data-open]').forEach((el) => {
+    el.addEventListener('click', () => openDrawer(el.dataset.open));
+  });
+  $('main').querySelectorAll('[data-approve]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const cid = btn.dataset.approve;
+      const inp = $('main').querySelector(`[data-reply-input="${CSS.escape(cid)}"]`);
+      try {
+        await api(`/api/cards/${encodeURIComponent(cid)}/approve`, {
+          method: 'POST',
+          body: JSON.stringify({ message: inp ? inp.value.trim() : '', dispatch: true }),
+        });
+        toast(`Approved & dispatched ${cid}`);
+        await refreshState(true);
+      } catch (err) { toast(`Error: ${err.message}`); }
+    });
+  });
+  $('main').querySelectorAll('[data-reply-send]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const cid = btn.dataset.replySend;
+      const inp = $('main').querySelector(`[data-reply-input="${CSS.escape(cid)}"]`);
+      const message = inp ? inp.value.trim() : '';
+      if (!message) { toast('Enter a reply first'); return; }
+      try {
+        await api(`/api/cards/${encodeURIComponent(cid)}/reply`, {
+          method: 'POST',
+          body: JSON.stringify({ message, dispatch: true }),
+        });
+        toast(`Replied & dispatched ${cid}`);
+        await refreshState(true);
+      } catch (err) { toast(`Error: ${err.message}`); }
+    });
+  });
+  $('main').querySelectorAll('[data-close-done]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const cid = btn.dataset.closeDone;
+      try {
+        await api(`/api/cards/${encodeURIComponent(cid)}/close`, {
+          method: 'POST',
+          body: JSON.stringify({ discard: false }),
+        });
+        toast(`Signed off ${cid} as Done`);
+        await refreshState(true);
+      } catch (err) { toast(`Error: ${err.message}`); }
+    });
+  });
 }
 
 /* ---------- 1. Drag-and-Drop Board ---------- */
@@ -510,7 +707,7 @@ function renderBoard() {
   const cols = [...COLUMNS];
   if ($('showDiscarded').checked) cols.push({ key: 'discarded', label: 'Discarded' });
 
-  const html = `<div class="board" style="grid-template-columns: repeat(${cols.length}, minmax(240px, 1fr));">` +
+  const html = `<div class="board" style="grid-template-columns: repeat(${cols.length}, minmax(220px, 1fr));">` +
     cols.map((col) => {
       const colCards = cards.filter((c) => c.status === col.key);
       return `
@@ -520,8 +717,10 @@ function renderBoard() {
             <span class="count" style="font-size:11px;color:var(--text-muted);">${colCards.length}</span>
           </div>
           <div class="col-body">
-            ${colCards.length ? colCards.map((c) => `
-              <article class="card" draggable="true" data-id="${esc(c.id)}">
+            ${colCards.length ? colCards.map((c) => {
+              const run = isRunning(c);
+              return `
+              <article class="card ${run ? 'running-card' : ''}" draggable="true" data-id="${esc(c.id)}">
                 <div class="card-top">
                   <span class="card-id">${esc(c.id)}</span>
                   <div style="display:flex;align-items:center;gap:4px;">
@@ -533,21 +732,24 @@ function renderBoard() {
                 </div>
                 <div class="card-title">${esc(c.title)}</div>
                 ${c.parent && c.parent !== c.id ? `<div class="card-parent">↳ ${esc(c.parent)}</div>` : ''}
+                ${c.ping_summary && c.waiting_on === 'lead' ? `<div class="card-ping">@lead: ${esc(c.ping_summary)}</div>` : ''}
                 <div class="badges">
+                  ${run ? `<span class="pill pill-running">● running</span>` : ''}
+                  ${pingBadge(c)}
+                  ${c.assignee ? `<span class="pill pill-gated">@${esc(c.assignee)}</span>` : ''}
                   ${c.type === 'plan' ? `<span class="pill ${c.autonomy === 'pattern-extension' ? 'pill-auto' : 'pill-gated'}">${c.autonomy === 'pattern-extension' ? 'auto' : 'gated'}</span>` : ''}
-                  ${c.worktree ? `<span class="pill pill-wt">worktree</span>` : ''}
-                  ${c.steps_total ? `<span class="pill pill-gated">${c.steps_done}/${c.steps_total} steps</span>` : ''}
+                  ${c.worktree ? `<span class="pill pill-wt">wt</span>` : ''}
+                  ${c.steps_total ? `<span class="pill pill-gated">${c.steps_done}/${c.steps_total}</span>` : ''}
                   ${assumptionBadge(c)}
                 </div>
-              </article>
-            `).join('') : '<div class="empty">Drop cards here</div>'}
+              </article>`;
+            }).join('') : '<div class="empty">Drop tickets here</div>'}
           </div>
         </section>`;
     }).join('') + '</div>';
 
   $('main').innerHTML = html;
 
-  // Bind drag-and-drop, 1-click move dropdown, & click
   document.querySelectorAll('.card-move').forEach((sel) => {
     sel.addEventListener('click', (e) => e.stopPropagation());
     sel.addEventListener('change', async (e) => {
@@ -565,7 +767,7 @@ function renderBoard() {
   });
   document.querySelectorAll('.card').forEach((el) => {
     el.addEventListener('click', (e) => {
-      if (e.target.closest('select')) return;
+      if (e.target.closest('select, button')) return;
       openDrawer(el.dataset.id);
     });
     el.addEventListener('dragstart', (e) => {
@@ -597,7 +799,7 @@ function renderBoard() {
   });
 }
 
-/* ---------- 2. Expandable Hierarchy View ---------- */
+/* ---------- 2. Hierarchy Tree ---------- */
 function renderHierarchy() {
   const cards = filteredCards().filter((c) => c.type !== 'fya');
   const byParent = new Map();
@@ -617,6 +819,7 @@ function renderHierarchy() {
     const kids = byParent.get(c.id) || [];
     const collapsed = collapsedNodes.has(c.id);
     const statusOpts = STATUSES.map((s) => `<option value="${s}"${c.status === s ? ' selected' : ''}>${s}</option>`).join('');
+    const run = isRunning(c);
     let row = `
       <div class="tree-row lvl-${Math.min(lvl, 2)}" data-id="${esc(c.id)}">
         <div class="tree-left">
@@ -626,14 +829,16 @@ function renderHierarchy() {
           <span class="tree-name">${esc(c.title)}</span>
         </div>
         <div class="badges">
+          ${run ? `<span class="pill pill-running">● running</span>` : ''}
+          ${pingBadge(c)}
           ${c.branch ? `<span class="pill pill-wt">${esc(c.branch)}</span>` : ''}
-          ${c.steps_total ? `<span class="pill pill-gated">${c.steps_done}/${c.steps_total}</span>` : ''}
           ${assumptionBadge(c)}
         </div>
         <div>
           <select class="status-select" data-status-for="${esc(c.id)}">${statusOpts}</select>
         </div>
         <div class="tree-actions">
+          ${c.status !== 'done' && c.status !== 'discarded' && !run ? `<button class="sm primary" data-run-id="${esc(c.id)}">▶ Dispatch</button>` : ''}
           ${c.type === 'epic' ? `<button class="sm" data-add-plan="${esc(c.id)}">+ Plan</button>` : ''}
           ${c.type === 'plan' ? `<button class="sm" data-add-explore="${esc(c.id)}">+ Explore</button>` : ''}
         </div>
@@ -650,34 +855,33 @@ function renderHierarchy() {
   }
 
   $('main').innerHTML = `<div class="tree-wrap">` +
-    roots.map((r) => `<div class="tree-group">${renderNode(r, 0)}</div>`).join('') +
-    `</div>`;
+    roots.map((r) => `<div class="tree-group">${renderNode(r, 0)}</div>`).join('') + `</div>`;
 
   $('main').querySelectorAll('.tree-row').forEach((row) => {
-    row.addEventListener('click', (e) => {
-      if (e.target.closest('button, select')) return;
-      openDrawer(row.dataset.id);
-    });
+    row.addEventListener('click', (e) => { if (e.target.closest('button, select')) return; openDrawer(row.dataset.id); });
   });
   $('main').querySelectorAll('[data-toggle]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = btn.dataset.toggle;
-      if (collapsedNodes.has(id)) collapsedNodes.delete(id);
-      else collapsedNodes.add(id);
+      if (collapsedNodes.has(id)) collapsedNodes.delete(id); else collapsedNodes.add(id);
       renderHierarchy();
     });
   });
   $('main').querySelectorAll('[data-status-for]').forEach((sel) => {
     sel.addEventListener('change', async (e) => {
       e.stopPropagation();
-      const cid = sel.dataset.statusFor;
+      await api(`/api/cards/${encodeURIComponent(sel.dataset.statusFor)}`, { method: 'PATCH', body: JSON.stringify({ status: sel.value }) });
+      toast(`${sel.dataset.statusFor} → ${sel.value}`);
+      await refreshState(true);
+    });
+  });
+  $('main').querySelectorAll('[data-run-id]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
       try {
-        await api(`/api/cards/${encodeURIComponent(cid)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: sel.value }),
-        });
-        toast(`${cid} → ${sel.value}`);
+        await api(`/api/cards/${encodeURIComponent(btn.dataset.runId)}/dispatch`, { method: 'POST', body: JSON.stringify({}) });
+        toast(`Dispatched ${btn.dataset.runId} (isolated worktree)`);
         await refreshState(true);
       } catch (err) { toast(`Error: ${err.message}`); }
     });
@@ -699,19 +903,18 @@ function renderAssumptions() {
       rows.push({ card: c, a });
     }
   }
-
   const filterBar = `
     <div style="max-width:1220px;margin:0 auto 12px;display:flex;gap:6px;align-items:center;">
       ${['all', 'invalidated', 'unverified', 'verified'].map((f) =>
         `<button class="sm ${assumptionFilter === f ? 'primary' : ''}" data-af="${f}">${f}</button>`
       ).join('')}
-      <span style="margin-left:auto;color:var(--text-dim);font-size:12px;">Click any status dropdown to update the card's Markdown table live</span>
+      <span style="margin-left:auto;color:var(--text-dim);font-size:12px;">Click any status dropdown to update the ticket's Markdown table live</span>
     </div>`;
 
   const body = rows.length ? `
     <div class="panel">
       <table>
-        <thead><tr><th>Card</th><th>ID</th><th>Assumption</th><th>Verify via</th><th>Status</th><th>If false, revisit</th></tr></thead>
+        <thead><tr><th>Ticket</th><th>ID</th><th>Assumption</th><th>Verify via</th><th>Status</th><th>If false, revisit</th></tr></thead>
         <tbody>
           ${rows.map(({ card, a }) => `
             <tr>
@@ -727,30 +930,21 @@ function renderAssumptions() {
                 </select>
               </td>
               <td style="color:var(--text-muted);">${esc(a.if_false)}</td>
-            </tr>
-          `).join('')}
+            </tr>`).join('')}
         </tbody>
       </table>
     </div>` : `<div class="empty">No matching assumptions found.</div>`;
 
   $('main').innerHTML = filterBar + body;
-
-  $('main').querySelectorAll('[data-af]').forEach((b) => {
-    b.addEventListener('click', () => { assumptionFilter = b.dataset.af; renderAssumptions(); });
-  });
-  $('main').querySelectorAll('[data-open]').forEach((a) => {
-    a.addEventListener('click', () => openDrawer(a.dataset.open));
-  });
+  $('main').querySelectorAll('[data-af]').forEach((b) => { b.addEventListener('click', () => { assumptionFilter = b.dataset.af; renderAssumptions(); }); });
+  $('main').querySelectorAll('[data-open]').forEach((a) => { a.addEventListener('click', () => openDrawer(a.dataset.open)); });
   $('main').querySelectorAll('[data-assump-card]').forEach((sel) => {
     sel.addEventListener('change', async () => {
-      try {
-        await api(`/api/cards/${encodeURIComponent(sel.dataset.assumpCard)}/assumptions/${encodeURIComponent(sel.dataset.assumpId)}`, {
-          method: 'POST',
-          body: JSON.stringify({ status: sel.value }),
-        });
-        toast(`${sel.dataset.assumpCard} ${sel.dataset.assumpId} → ${sel.value}`);
-        await refreshState(true);
-      } catch (err) { toast(`Error: ${err.message}`); }
+      await api(`/api/cards/${encodeURIComponent(sel.dataset.assumpCard)}/assumptions/${encodeURIComponent(sel.dataset.assumpId)}`, {
+        method: 'POST', body: JSON.stringify({ status: sel.value }),
+      });
+      toast(`${sel.dataset.assumpCard} ${sel.dataset.assumpId} → ${sel.value}`);
+      await refreshState(true);
     });
   });
 }
@@ -758,12 +952,10 @@ function renderAssumptions() {
 /* ---------- 4. ADRs Viewer ---------- */
 async function renderAdrs() {
   if (!state.adrs.length) {
-    $('main').innerHTML = `<div class="empty">No committed ADRs in <code>docs/adrs/</code> yet. Use the <code>/adr</code> skill when a major architectural decision lands.</div>`;
+    $('main').innerHTML = `<div class="empty">No committed ADRs in <code>docs/adrs/</code> yet.</div>`;
     return;
   }
-  if (!selectedAdrName || !state.adrs.some((a) => a.name === selectedAdrName)) {
-    selectedAdrName = state.adrs[0].name;
-  }
+  if (!selectedAdrName || !state.adrs.some((a) => a.name === selectedAdrName)) selectedAdrName = state.adrs[0].name;
   $('main').innerHTML = `
     <div class="adr-layout">
       <div class="adr-list">
@@ -771,16 +963,11 @@ async function renderAdrs() {
           <div class="adr-item ${a.name === selectedAdrName ? 'active' : ''}" data-adr="${esc(a.name)}">
             <div style="font-weight:500;">${esc(a.title)}</div>
             <div style="font-size:11.5px;font-family:var(--font-mono);color:var(--text-dim);">${esc(a.name)}</div>
-          </div>
-        `).join('')}
+          </div>`).join('')}
       </div>
       <div id="adrView" class="adr-view"><div class="empty">Loading ADR...</div></div>
     </div>`;
-
-  $('main').querySelectorAll('[data-adr]').forEach((el) => {
-    el.addEventListener('click', () => { selectedAdrName = el.dataset.adr; renderAdrs(); });
-  });
-
+  $('main').querySelectorAll('[data-adr]').forEach((el) => { el.addEventListener('click', () => { selectedAdrName = el.dataset.adr; renderAdrs(); }); });
   try {
     const adr = await api(`/api/adrs/${encodeURIComponent(selectedAdrName)}`);
     $('adrView').innerHTML = `
@@ -788,15 +975,14 @@ async function renderAdrs() {
         <a href="vscode://file/${encodeURI(adr.path)}" style="text-decoration:none;"><button class="sm">Open in VS Code</button></a>
       </div>
       <div class="md-preview">${renderMarkdown(adr.content)}</div>`;
-  } catch (err) {
-    $('adrView').innerHTML = `<div class="empty">${esc(err.message)}</div>`;
-  }
+  } catch (err) { $('adrView').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
 }
 
-/* ---------- Slide-Over Detail Drawer ---------- */
+/* ---------- Slide-Over Ticket Drawer ---------- */
 function openDrawer(cardId) {
   selectedCardId = cardId;
   editingMarkdown = false;
+  drawerSubTab = 'card';
   $('drawerBackdrop').classList.add('open');
   renderDrawer();
 }
@@ -807,9 +993,22 @@ function closeDrawer() {
   $('drawerBackdrop').classList.remove('open');
 }
 
+async function loadLogsIntoDrawer(cardId) {
+  const el = $('runLogBox');
+  if (!el) return;
+  try {
+    const data = await api(`/api/cards/${encodeURIComponent(cardId)}/logs`);
+    el.textContent = data.content || '(No headless runs recorded for this ticket yet.)';
+    el.scrollTop = el.scrollHeight;
+  } catch (err) {
+    el.textContent = `Error loading logs: ${err.message}`;
+  }
+}
+
 function renderDrawer() {
   const card = state.cards.find((c) => c.id === selectedCardId);
   if (!card) { closeDrawer(); return; }
+  const run = isRunning(card);
 
   $('drawerBreadcrumbs').innerHTML = card.breadcrumbs.map((b, i) =>
     `${i ? '<span>›</span>' : ''}<a class="link-id" data-jump="${esc(b.id)}">${esc(b.id)}</a>`
@@ -823,8 +1022,14 @@ function renderDrawer() {
 
   const statusOpts = STATUSES.map((s) => `<option value="${s}"${card.status === s ? ' selected' : ''}>${s}</option>`).join('');
   $('drawerMeta').innerHTML = `
-    <span class="meta-group">Status
-      <select id="dStatus" class="status-select">${statusOpts}</select>
+    <span class="meta-group">Status <select id="dStatus" class="status-select">${statusOpts}</select></span>
+    <span class="meta-group">Assignee
+      <select id="dAssignee" class="status-select">
+        <option value=""${!card.assignee ? ' selected' : ''}>default</option>
+        <option value="agy"${card.assignee === 'agy' ? ' selected' : ''}>agy</option>
+        <option value="claude"${card.assignee === 'claude' ? ' selected' : ''}>claude</option>
+        <option value="lead"${card.assignee === 'lead' ? ' selected' : ''}>lead</option>
+      </select>
     </span>
     ${card.type === 'plan' || card.type === 'explore' ? `
       <span class="meta-group">Autonomy
@@ -833,31 +1038,25 @@ function renderDrawer() {
           <option value="pattern-extension"${card.autonomy === 'pattern-extension' ? ' selected' : ''}>pattern-extension</option>
         </select>
       </span>` : ''}
-    ${card.type === 'explore' ? `
-      <span class="meta-group">Kind
-        <select id="dKind" class="status-select">
-          <option value="gotcha"${card.kind === 'gotcha' ? ' selected' : ''}>gotcha</option>
-          <option value="spike"${card.kind === 'spike' ? ' selected' : ''}>spike</option>
-        </select>
-      </span>` : ''}
     ${card.branch ? `<span class="pill pill-wt">${esc(card.branch)}</span>` : ''}
     ${card.worktree ? `<span class="pill pill-gated" title="${esc(card.worktree)}">worktree</span>` : ''}
-    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-      <select id="dLaunchAgent" class="status-select" title="Choose runtime for tmux tab">
-        <option value="">tmux: shell</option>
-        <option value="agy">tmux: agy</option>
-        <option value="claude">tmux: claude</option>
-      </select>
-      <button id="dLaunchBtn" class="sm">Open in tmux</button>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;">
+      ${run
+        ? `<button id="dStopBtn" class="danger sm">■ Stop Run</button>`
+        : `<button id="dDispatchBtn" class="primary sm">▶ Dispatch Headless</button>`}
       ${card.status !== 'done' && card.status !== 'discarded'
-        ? `<button id="dCloseBtn" class="sm">Close</button><button id="dDiscardBtn" class="danger sm">Discard</button>`
+        ? `<button id="dCloseBtn" class="sm">Done</button><button id="dDiscardBtn" class="danger sm">Discard</button>`
         : ''}
-    </div>
-  `;
+    </div>`;
 
   $('dStatus').addEventListener('change', async (e) => {
     await api(`/api/cards/${encodeURIComponent(card.id)}`, { method: 'PATCH', body: JSON.stringify({ status: e.target.value }) });
     toast(`Status → ${e.target.value}`);
+    await refreshState(true);
+  });
+  $('dAssignee').addEventListener('change', async (e) => {
+    await api(`/api/cards/${encodeURIComponent(card.id)}`, { method: 'PATCH', body: JSON.stringify({ assignee: e.target.value }) });
+    toast(`Assignee → ${e.target.value || 'default'}`);
     await refreshState(true);
   });
   if ($('dAutonomy')) {
@@ -867,30 +1066,29 @@ function renderDrawer() {
       await refreshState(true);
     });
   }
-  if ($('dKind')) {
-    $('dKind').addEventListener('change', async (e) => {
-      await api(`/api/cards/${encodeURIComponent(card.id)}`, { method: 'PATCH', body: JSON.stringify({ kind: e.target.value }) });
-      toast(`Kind → ${e.target.value}`);
+  if ($('dDispatchBtn')) {
+    $('dDispatchBtn').addEventListener('click', async () => {
+      try {
+        await api(`/api/cards/${encodeURIComponent(card.id)}/dispatch`, {
+          method: 'POST', body: JSON.stringify({ agent: $('dAssignee').value || '' }),
+        });
+        toast(`Dispatched ${card.id} in isolated worktree`);
+        drawerSubTab = 'logs';
+        await refreshState(true);
+      } catch (err) { toast(`Error: ${err.message}`); }
+    });
+  }
+  if ($('dStopBtn')) {
+    $('dStopBtn').addEventListener('click', async () => {
+      await api(`/api/cards/${encodeURIComponent(card.id)}/cancel`, { method: 'POST', body: JSON.stringify({}) });
+      toast(`Stopped run on ${card.id}`);
       await refreshState(true);
     });
   }
-  $('dLaunchBtn').addEventListener('click', async () => {
-    const agent = $('dLaunchAgent').value;
-    try {
-      await api(`/api/cards/${encodeURIComponent(card.id)}/launch`, {
-        method: 'POST',
-        body: JSON.stringify({ agent }),
-      });
-      toast(`Opened ${card.id} in tmux (${agent || 'shell'})`);
-    } catch (err) { toast(`Error: ${err.message}`); }
-  });
   if ($('dCloseBtn')) {
     $('dCloseBtn').addEventListener('click', async () => {
       try {
-        await api(`/api/cards/${encodeURIComponent(card.id)}/close`, {
-          method: 'POST',
-          body: JSON.stringify({ discard: false }),
-        });
+        await api(`/api/cards/${encodeURIComponent(card.id)}/close`, { method: 'POST', body: JSON.stringify({ discard: false }) });
         toast(`Closed ${card.id}`);
         await refreshState(true);
       } catch (err) { toast(`Error: ${err.message}`); }
@@ -899,10 +1097,7 @@ function renderDrawer() {
   if ($('dDiscardBtn')) {
     $('dDiscardBtn').addEventListener('click', async () => {
       try {
-        await api(`/api/cards/${encodeURIComponent(card.id)}/close`, {
-          method: 'POST',
-          body: JSON.stringify({ discard: true }),
-        });
+        await api(`/api/cards/${encodeURIComponent(card.id)}/close`, { method: 'POST', body: JSON.stringify({ discard: true }) });
         toast(`Discarded ${card.id}`);
         await refreshState(true);
       } catch (err) { toast(`Error: ${err.message}`); }
@@ -910,6 +1105,24 @@ function renderDrawer() {
   }
 
   let sections = '';
+
+  // Tech Lead Action Bar (always handy when waiting on lead or steering)
+  if (card.waiting_on === 'lead' || card.status === 'needs_input') {
+    sections += `
+      <div class="lead-bar">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:7px;">
+            ${pingBadge(card)}
+            <strong>${esc(card.ping_summary || 'Waiting for Tech Lead input')}</strong>
+          </div>
+          <button id="dApproveBtn" class="success sm">✓ Approve &amp; Dispatch</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="dReplyInput" type="text" style="flex:1;" placeholder="Steering note, answer, or change request for agent..." />
+          <button id="dReplyBtn" class="primary sm">Reply &amp; Dispatch</button>
+        </div>
+      </div>`;
+  }
 
   // FYA Promote bar
   if (card.type === 'fya' && card.status !== 'done') {
@@ -931,7 +1144,30 @@ function renderDrawer() {
       </div>`;
   }
 
-  // Inline Assumptions controls
+  // Thread section
+  sections += `
+    <div class="drawer-section">
+      <h4>Thread (${card.thread.length})</h4>
+      ${card.thread.length ? `
+        <div class="thread-list">
+          ${card.thread.map((t) => `
+            <div class="thread-item author-${t.author === 'lead' ? 'lead' : 'agent'}">
+              <div class="thread-meta">
+                <strong>@${esc(t.author)}</strong>
+                ${t.tag ? `<span class="pill pill-gated">${esc(t.tag)}</span>` : ''}
+                <span>${esc(t.timestamp)}</span>
+              </div>
+              <div>${esc(t.message)}</div>
+            </div>`).join('')}
+        </div>` : `<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">No thread activity yet.</div>`}
+      <div style="display:flex;gap:6px;">
+        <input id="dCommentInput" type="text" style="flex:1;" placeholder="Add @lead comment..." />
+        <button id="dCommentOnlyBtn" class="sm">Comment</button>
+        <button id="dCommentDispatchBtn" class="primary sm">Send &amp; Dispatch</button>
+      </div>
+    </div>`;
+
+  // Assumptions inline controls
   if (card.assumptions.length) {
     sections += `
       <div class="drawer-section">
@@ -948,42 +1184,86 @@ function renderDrawer() {
                   `<option value="${st}"${a.status === st ? ' selected' : ''}>${st}</option>`
                 ).join('')}
               </select>
-            </div>
-          `).join('')}
+            </div>`).join('')}
         </div>
       </div>`;
   }
 
-  // Markdown preview / edit
+  // Card Content vs Run Logs switcher
   sections += `
     <div class="drawer-section">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h4 style="margin:0;">Card Content</h4>
         <div style="display:flex;gap:6px;">
-          ${editingMarkdown
-            ? `<button id="cancelEditBtn" class="sm">Cancel</button><button id="saveEditBtn" class="primary sm">Save (Ctrl+S)</button>`
-            : `<button id="startEditBtn" class="sm">Edit Markdown</button>`}
+          <button id="subTabCard" class="sm ${drawerSubTab === 'card' ? 'primary' : ''}">Ticket Markdown</button>
+          <button id="subTabLogs" class="sm ${drawerSubTab === 'logs' ? 'primary' : ''}">Run Log ${run ? '●' : ''}</button>
         </div>
+        ${drawerSubTab === 'card' ? `
+          <div style="display:flex;gap:6px;">
+            ${editingMarkdown
+              ? `<button id="cancelEditBtn" class="sm">Cancel</button><button id="saveEditBtn" class="primary sm">Save (Ctrl+S)</button>`
+              : `<button id="startEditBtn" class="sm">Edit Markdown</button>`}
+          </div>` : `<button id="refreshLogBtn" class="sm">Refresh Log</button>`}
       </div>
-      ${editingMarkdown
-        ? `<textarea id="mdEditor" class="md-editor">${esc(card.body)}</textarea>`
-        : `<div class="md-preview">${renderMarkdown(card.body)}</div>`}
+      ${drawerSubTab === 'logs'
+        ? `<div id="runLogBox" class="log-box">Loading run log...</div>`
+        : (editingMarkdown
+            ? `<textarea id="mdEditor" class="md-editor">${esc(card.body)}</textarea>`
+            : `<div class="md-preview">${renderMarkdown(card.body)}</div>`)}
     </div>`;
 
   $('drawerBody').innerHTML = sections;
+
+  if ($('dApproveBtn')) {
+    $('dApproveBtn').addEventListener('click', async () => {
+      const msg = $('dReplyInput') ? $('dReplyInput').value.trim() : '';
+      await api(`/api/cards/${encodeURIComponent(card.id)}/approve`, {
+        method: 'POST', body: JSON.stringify({ message: msg, dispatch: true }),
+      });
+      toast(`Approved & dispatched ${card.id}`);
+      drawerSubTab = 'logs';
+      await refreshState(true);
+    });
+  }
+  if ($('dReplyBtn')) {
+    $('dReplyBtn').addEventListener('click', async () => {
+      const msg = $('dReplyInput').value.trim();
+      if (!msg) { toast('Enter a reply first'); return; }
+      await api(`/api/cards/${encodeURIComponent(card.id)}/reply`, {
+        method: 'POST', body: JSON.stringify({ message: msg, dispatch: true }),
+      });
+      toast(`Replied & dispatched ${card.id}`);
+      drawerSubTab = 'logs';
+      await refreshState(true);
+    });
+  }
+  $('dCommentOnlyBtn').addEventListener('click', async () => {
+    const msg = $('dCommentInput').value.trim();
+    if (!msg) return;
+    await api(`/api/cards/${encodeURIComponent(card.id)}/reply`, {
+      method: 'POST', body: JSON.stringify({ message: msg, dispatch: false, tag: 'comment' }),
+    });
+    toast('Comment added');
+    await refreshState(true);
+  });
+  $('dCommentDispatchBtn').addEventListener('click', async () => {
+    const msg = $('dCommentInput').value.trim();
+    if (!msg) return;
+    await api(`/api/cards/${encodeURIComponent(card.id)}/reply`, {
+      method: 'POST', body: JSON.stringify({ message: msg, dispatch: true, tag: 'reply' }),
+    });
+    toast(`Comment sent & dispatched ${card.id}`);
+    drawerSubTab = 'logs';
+    await refreshState(true);
+  });
 
   if ($('promBtn')) {
     $('promBtn').addEventListener('click', async () => {
       const target_type = $('promTarget').value;
       const ref = $('promRef').value;
       const payload = { target_type };
-      if (target_type === 'plan') payload.epic = ref;
-      else payload.parent = ref;
+      if (target_type === 'plan') payload.epic = ref; else payload.parent = ref;
       try {
-        const created = await api(`/api/cards/${encodeURIComponent(card.id)}/promote`, {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        const created = await api(`/api/cards/${encodeURIComponent(card.id)}/promote`, { method: 'POST', body: JSON.stringify(payload) });
         toast(`Promoted ${card.id} → ${created.id}`);
         await refreshState(true);
         openDrawer(created.id);
@@ -994,24 +1274,23 @@ function renderDrawer() {
   $('drawerBody').querySelectorAll('[data-da-id]').forEach((sel) => {
     sel.addEventListener('change', async () => {
       await api(`/api/cards/${encodeURIComponent(card.id)}/assumptions/${encodeURIComponent(sel.dataset.daId)}`, {
-        method: 'POST',
-        body: JSON.stringify({ status: sel.value }),
+        method: 'POST', body: JSON.stringify({ status: sel.value }),
       });
       toast(`${sel.dataset.daId} → ${sel.value}`);
       await refreshState(true);
     });
   });
 
-  if ($('startEditBtn')) {
-    $('startEditBtn').addEventListener('click', () => { editingMarkdown = true; renderDrawer(); $('mdEditor').focus(); });
-  }
-  if ($('cancelEditBtn')) {
-    $('cancelEditBtn').addEventListener('click', () => { editingMarkdown = false; renderDrawer(); });
-  }
+  $('subTabCard').addEventListener('click', () => { drawerSubTab = 'card'; renderDrawer(); });
+  $('subTabLogs').addEventListener('click', () => { drawerSubTab = 'logs'; renderDrawer(); });
+  if ($('refreshLogBtn')) $('refreshLogBtn').addEventListener('click', () => loadLogsIntoDrawer(card.id));
+  if (drawerSubTab === 'logs') loadLogsIntoDrawer(card.id);
+
+  if ($('startEditBtn')) $('startEditBtn').addEventListener('click', () => { editingMarkdown = true; renderDrawer(); $('mdEditor').focus(); });
+  if ($('cancelEditBtn')) $('cancelEditBtn').addEventListener('click', () => { editingMarkdown = false; renderDrawer(); });
   if ($('saveEditBtn')) {
     const save = async () => {
-      const newBody = $('mdEditor').value;
-      await api(`/api/cards/${encodeURIComponent(card.id)}`, { method: 'PATCH', body: JSON.stringify({ body: newBody }) });
+      await api(`/api/cards/${encodeURIComponent(card.id)}`, { method: 'PATCH', body: JSON.stringify({ body: $('mdEditor').value }) });
       editingMarkdown = false;
       toast(`Saved ${card.id}`);
       await refreshState(true);
@@ -1046,7 +1325,6 @@ function renderMarkdown(md) {
       continue;
     }
     if (inCode) { out.push(esc(raw) + '\n'); continue; }
-
     const t = raw.trim();
     if (!t) { closeLists(); continue; }
     if (t.startsWith('|') && t.endsWith('|')) {
@@ -1062,14 +1340,8 @@ function renderMarkdown(md) {
       continue;
     }
     if (inTable) { out.push('</tbody></table>'); inTable = false; }
-
     const hm = t.match(/^(#{1,3})\s+(.*)$/);
-    if (hm) {
-      closeLists();
-      const lvl = hm[1].length;
-      out.push(`<h${lvl}>${inline(hm[2])}</h${lvl}>`);
-      continue;
-    }
+    if (hm) { closeLists(); out.push(`<h${hm[1].length}>${inline(hm[2])}</h${hm[1].length}>`); continue; }
     const lm = raw.match(/^\s*[-*]\s+(.*)$/);
     if (lm) {
       if (!inList) { out.push('<ul>'); inList = true; }
@@ -1087,13 +1359,12 @@ function renderMarkdown(md) {
   return out.join('\n');
 }
 
-/* ---------- New Card Modal ---------- */
+/* ---------- Modals ---------- */
 function syncModalFields() {
   const t = $('fType').value;
   $('fEpicRow').style.display = (t === 'plan' || t === 'fya') ? 'flex' : 'none';
   $('fParentRow').style.display = (t === 'explore') ? 'flex' : 'none';
   $('fKindRow').style.display = (t === 'explore') ? 'flex' : 'none';
-  $('fExploreRuntimeRow').style.display = (t === 'explore') ? 'flex' : 'none';
   $('fAutonomyRow').style.display = (t === 'plan') ? 'flex' : 'none';
   $('fNoteRow').style.display = (t === 'fya') ? 'flex' : 'none';
 }
@@ -1108,8 +1379,8 @@ function openNewModal(defaultType = 'plan', preset = {}) {
   $('fType').value = defaultType;
   $('fTitle').value = '';
   $('fNote').value = '';
-  $('fWorktree').checked = false;
-  $('fLaunchTmux').value = '';
+  $('fAssignee').value = state.config.default_agent || '';
+  $('fDispatchNow').checked = defaultType === 'plan' || defaultType === 'explore';
   if (preset.epic) $('fEpic').value = preset.epic;
   if (preset.parent) $('fParent').value = preset.parent;
   syncModalFields();
@@ -1117,8 +1388,15 @@ function openNewModal(defaultType = 'plan', preset = {}) {
   $('fTitle').focus();
 }
 
-function closeNewModal() {
-  $('modalBackdrop').classList.remove('open');
+function openSettingsModal() {
+  const c = state.config || {};
+  $('sAgent').value = c.default_agent || '';
+  $('sNotif').value = c.notifications || 'os';
+  $('sConcurrency').value = c.max_concurrency || 2;
+  $('sAutoSub').checked = !!c.auto_dispatch_subtickets;
+  $('sAgyMode').value = c.agy_mode || 'auto';
+  $('sClaudeMode').value = c.claude_permission_mode || 'acceptEdits';
+  $('settingsBackdrop').classList.add('open');
 }
 
 /* ---------- Event Wiring ---------- */
@@ -1136,14 +1414,20 @@ document.querySelectorAll('.tab').forEach((t) => {
   $(id).addEventListener('change', renderMain);
 });
 
+$('dispatcherBtn').addEventListener('click', async () => {
+  const nextPaused = !state.dispatcher.paused;
+  await api('/api/dispatcher', { method: 'POST', body: JSON.stringify({ paused: nextPaused }) });
+  toast(nextPaused ? 'Headless dispatcher paused' : 'Headless dispatcher active');
+  await refreshState(true);
+});
+
 $('quickFyaForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const title = $('quickFyaInput').value.trim();
   if (!title) return;
   try {
     const created = await api('/api/cards', {
-      method: 'POST',
-      body: JSON.stringify({ type: 'fya', title, epic: $('epicFilter').value }),
+      method: 'POST', body: JSON.stringify({ type: 'fya', title, epic: $('epicFilter').value }),
     });
     $('quickFyaInput').value = '';
     toast(`Captured ${created.id}: ${created.title}`);
@@ -1151,40 +1435,64 @@ $('quickFyaForm').addEventListener('submit', async (e) => {
   } catch (err) { toast(`Error: ${err.message}`); }
 });
 
-$('newCardBtn').addEventListener('click', () => openNewModal('epic'));
+$('newCardBtn').addEventListener('click', () => openNewModal('plan'));
+$('settingsBtn').addEventListener('click', openSettingsModal);
 $('fType').addEventListener('change', syncModalFields);
-$('cancelModalBtn').addEventListener('click', closeNewModal);
-$('modalBackdrop').addEventListener('click', (e) => { if (e.target === $('modalBackdrop')) closeNewModal(); });
+$('cancelModalBtn').addEventListener('click', () => $('modalBackdrop').classList.remove('open'));
+$('modalBackdrop').addEventListener('click', (e) => { if (e.target === $('modalBackdrop')) $('modalBackdrop').classList.remove('open'); });
+$('cancelSettingsBtn').addEventListener('click', () => $('settingsBackdrop').classList.remove('open'));
+$('settingsBackdrop').addEventListener('click', (e) => { if (e.target === $('settingsBackdrop')) $('settingsBackdrop').classList.remove('open'); });
 $('closeDrawerBtn').addEventListener('click', closeDrawer);
 $('drawerBackdrop').addEventListener('click', (e) => { if (e.target === $('drawerBackdrop')) closeDrawer(); });
 
 $('newCardForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const type = $('fType').value;
-  const payload = { type, title: $('fTitle').value.trim() };
+  const payload = {
+    type,
+    title: $('fTitle').value.trim(),
+    assignee: $('fAssignee').value,
+    dispatch: $('fDispatchNow').checked,
+  };
   if (type === 'plan') { payload.epic = $('fEpic').value; payload.autonomy = $('fAutonomy').value; }
-  if (type === 'explore') {
-    payload.parent = $('fParent').value;
-    payload.kind = $('fKind').value;
-    payload.worktree = $('fWorktree').checked;
-    const lm = $('fLaunchTmux').value;
-    if (lm) {
-      payload.open_tmux = true;
-      if (lm === 'agy' || lm === 'claude') payload.agent = lm;
-    }
-  }
+  if (type === 'explore') { payload.parent = $('fParent').value; payload.kind = $('fKind').value; }
   if (type === 'fya') { payload.epic = $('fEpic').value; payload.note = $('fNote').value; }
   try {
     const created = await api('/api/cards', { method: 'POST', body: JSON.stringify(payload) });
-    closeNewModal();
-    toast(`Created ${created.id}`);
+    $('modalBackdrop').classList.remove('open');
+    toast(payload.dispatch ? `Created & dispatched ${created.id}` : `Created ${created.id}`);
     await refreshState(true);
     openDrawer(created.id);
   } catch (err) { toast(`Error: ${err.message}`); }
 });
 
+$('settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('/api/config', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        default_agent: $('sAgent').value,
+        notifications: $('sNotif').value,
+        max_concurrency: parseInt($('sConcurrency').value || '2', 10),
+        auto_dispatch_subtickets: $('sAutoSub').checked,
+        agy_mode: $('sAgyMode').value.trim() || 'auto',
+        claude_permission_mode: $('sClaudeMode').value.trim() || 'acceptEdits',
+      }),
+    });
+    $('settingsBackdrop').classList.remove('open');
+    toast('Settings saved to .workbench/config.json');
+    await refreshState(true);
+  } catch (err) { toast(`Error: ${err.message}`); }
+});
+
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeNewModal(); closeDrawer(); return; }
+  if (e.key === 'Escape') {
+    $('modalBackdrop').classList.remove('open');
+    $('settingsBackdrop').classList.remove('open');
+    closeDrawer();
+    return;
+  }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
   if (e.key === '/') { e.preventDefault(); $('searchInput').focus(); }
   else if (e.key === 'n') { e.preventDefault(); openNewModal('plan'); }
