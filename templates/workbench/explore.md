@@ -6,6 +6,10 @@ parent: "{{parent_link}}"
 epic: "{{epic_link}}"
 status: active
 autonomy: gated
+assignee: ""
+waiting_on: none
+ping_kind: ""
+agent_state: idle
 branch: "{{branch}}"
 worktree: "{{worktree}}"
 session: "{{id}}: {{title}}"
@@ -26,3 +30,6 @@ created: "{{date}}"
 ## Decision & Impact on Parent
 - **Outcome:** adopt | discard | spawn-plan | promote-to-adr
 - **Next action in parent:**
+
+## Thread
+<!-- Timestamped @agent and @lead updates -->

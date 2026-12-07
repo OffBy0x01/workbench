@@ -5,6 +5,11 @@ parent: "{{parent_link}}"
 epic: "{{epic_link}}"
 status: planned
 autonomy: gated
+plan_approved: "false"
+assignee: ""
+waiting_on: none
+ping_kind: ""
+agent_state: idle
 branch: "{{branch}}"
 worktree: ""
 session: "{{id}}: {{title}}"
@@ -34,3 +39,6 @@ created: "{{date}}"
 
 ## Feedback to Epic
 <!-- Concrete findings and assumption updates to roll up into {{epic_link}} -->
+
+## Thread
+<!-- Timestamped @agent and @lead updates -->

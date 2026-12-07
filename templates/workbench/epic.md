@@ -2,6 +2,10 @@
 id: "{{id}}"
 type: epic
 status: active
+assignee: ""
+waiting_on: none
+ping_kind: ""
+agent_state: idle
 epic: "[[{{filename}}]]"
 branch: ""
 session: "{{id}}: {{title}}"
@@ -26,3 +30,6 @@ created: "{{date}}"
 
 ## Linked ADRs
 <!-- References to committed docs/adrs/NNNN-*.md -->
+
+## Thread
+<!-- Timestamped @agent and @lead updates -->
