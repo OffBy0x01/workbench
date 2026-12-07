@@ -41,18 +41,31 @@ class AgentRunner(abc.ABC):
     name: str
 
     @abc.abstractmethod
-    def build_command(self, prompt: str, config: dict[str, Any]) -> list[str]:
+    def build_command(
+        self,
+        prompt: str,
+        config: dict[str, Any],
+        extra_dirs: list[Path] | None = None,
+    ) -> list[str]:
         """Build the headless CLI argv for a single stateless turn."""
 
 
 class AgyRunner(AgentRunner):
     name = "agy"
 
-    def build_command(self, prompt: str, config: dict[str, Any]) -> list[str]:
+    def build_command(
+        self,
+        prompt: str,
+        config: dict[str, Any],
+        extra_dirs: list[Path] | None = None,
+    ) -> list[str]:
         mode = str(config.get("agy_mode") if "agy_mode" in config else "accept-edits").strip()
         cmd = ["agy", "-p", prompt, "--output-format", "text"]
         if mode and mode.lower() != "default":
             cmd += ["--mode", mode]
+        cmd.append("--sandbox")
+        for d in extra_dirs or []:
+            cmd += ["--add-dir", str(d)]
         extra = os.environ.get("WB_AGY_FLAGS", "").strip()
         if extra:
             cmd.extend(shlex.split(extra))
@@ -62,11 +75,18 @@ class AgyRunner(AgentRunner):
 class ClaudeRunner(AgentRunner):
     name = "claude"
 
-    def build_command(self, prompt: str, config: dict[str, Any]) -> list[str]:
+    def build_command(
+        self,
+        prompt: str,
+        config: dict[str, Any],
+        extra_dirs: list[Path] | None = None,
+    ) -> list[str]:
         pmode = str(config.get("claude_permission_mode") if "claude_permission_mode" in config else "acceptEdits").strip()
         cmd = ["claude", "-p", prompt, "--output-format", "text"]
         if pmode and pmode.lower() != "default":
             cmd += ["--permission-mode", pmode]
+        for d in extra_dirs or []:
+            cmd += ["--add-dir", str(d)]
         extra = os.environ.get("WB_CLAUDE_FLAGS", "").strip()
         if extra:
             cmd.extend(shlex.split(extra))
@@ -80,7 +100,12 @@ class CustomRunner(AgentRunner):
         self.name = name
         self.command_template = command_template
 
-    def build_command(self, prompt: str, config: dict[str, Any]) -> list[str]:
+    def build_command(
+        self,
+        prompt: str,
+        config: dict[str, Any],
+        extra_dirs: list[Path] | None = None,
+    ) -> list[str]:
         parts = shlex.split(self.command_template)
         return [*parts, prompt]
 
@@ -407,7 +432,11 @@ class TicketDispatcher:
             wt_dir = ensure_card_worktree(self.repo_root, card)
             card = parse_card(card_path)
             prompt = build_ticket_packet(self.repo_root, wt_dir, card, all_cards, phase, cfg)
-            cmd = runner.build_command(prompt, cfg)
+            extra_dirs = [self.wb]
+            git_dir = self.repo_root / ".git"
+            if git_dir.is_dir():
+                extra_dirs.append(git_dir)
+            cmd = runner.build_command(prompt, cfg, extra_dirs=extra_dirs)
 
             update_frontmatter(
                 card_path,

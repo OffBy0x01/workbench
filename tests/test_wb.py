@@ -361,14 +361,24 @@ class WorkbenchTestCase(unittest.TestCase):
         import wb_ui
 
         # 1. Verify Strategy runners produce exact agy & claude headless commands
-        agy_cmd = wb_runner.AgyRunner().build_command("do work", {"agy_mode": "accept-edits"})
-        self.assertEqual(agy_cmd, ["agy", "-p", "do work", "--output-format", "text", "--mode", "accept-edits"])
+        agy_cmd = wb_runner.AgyRunner().build_command(
+            "do work", {"agy_mode": "accept-edits"}, extra_dirs=[Path("/tmp/wb")]
+        )
+        self.assertEqual(
+            agy_cmd,
+            ["agy", "-p", "do work", "--output-format", "text", "--mode", "accept-edits", "--sandbox", "--add-dir", "/tmp/wb"],
+        )
         self.assertEqual(
             wb_runner.AgyRunner().build_command("do work", {"agy_mode": "default"}),
-            ["agy", "-p", "do work", "--output-format", "text"],
+            ["agy", "-p", "do work", "--output-format", "text", "--sandbox"],
         )
-        claude_cmd = wb_runner.ClaudeRunner().build_command("do work", {"claude_permission_mode": "acceptEdits"})
-        self.assertEqual(claude_cmd, ["claude", "-p", "do work", "--output-format", "text", "--permission-mode", "acceptEdits"])
+        claude_cmd = wb_runner.ClaudeRunner().build_command(
+            "do work", {"claude_permission_mode": "acceptEdits"}, extra_dirs=[Path("/tmp/wb")]
+        )
+        self.assertEqual(
+            claude_cmd,
+            ["claude", "-p", "do work", "--output-format", "text", "--permission-mode", "acceptEdits", "--add-dir", "/tmp/wb"],
+        )
 
         # 2. Create deterministic mock headless runner script
         fake_agent = self.base / "fake_agent.py"
